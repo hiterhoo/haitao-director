@@ -1,1 +1,1 @@
-{"version": "1.0.7", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.7/visual-platform-v1.0.7.tar.gz", "sha256": "c46b31506a0b27c57b9acd512d2d6e79b599c8fc7c471cd1c8321ddc8692157d", "notes": "修重复入队/重启重复提交；全站访问口令；上传上限；episode字符串兜底；分辨率联动；文生视频走FL2VA；死参数下线；任务接口加锁；jobs裁剪；自动更新强制sha256"}
+{"version": "1.0.8", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.8/visual-platform-v1.0.8.tar.gz", "sha256": "0e29c23f1ab313728c1ed98d000c7dc865a0aa265767c0e226a287f5b030e27c", "notes": "访问口令默认关闭（ACCESS_AUTH=true 可开）"}

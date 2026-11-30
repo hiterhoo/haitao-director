@@ -7,7 +7,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 
 # 平台版本号：从 1.0.0 开始，每次加新功能或修 bug 就把末位 +1（1.0.1、1.0.2…）。
 # 页面左下角和 /api/health 会显示，自更新靠它比大小判断有没有新版。
-VERSION = "1.0.7"
+VERSION = "1.0.8"
 
 # 远程更新清单地址（拉取式自动更新）：填了之后，实例会定期去这个地址
 # 拉一个 JSON 清单 {"version": 数字, "package_url": "更新包直链", "sha256": "包的sha256(可选)", "notes": "更新说明(可选)"}，
@@ -29,7 +29,7 @@ def _env_bool(name, default="false"):
 
 # 是否全自动更新（发现新版且队列空闲时自动装）。关掉后只在页面上提示，由用户点「一键更新」。
 AUTO_UPDATE = _env_bool("AUTO_UPDATE", "true")
-ACCESS_AUTH = _env_bool("ACCESS_AUTH", "true")  # 全站访问口令（与更新口令共用），环境变量 ACCESS_AUTH=false 可关
+ACCESS_AUTH = _env_bool("ACCESS_AUTH", "false")  # 全站访问口令（与更新口令共用），默认关；环境变量 ACCESS_AUTH=true 可开
 # 自动检查间隔（小时）
 UPDATE_CHECK_INTERVAL_H = _env_int("UPDATE_CHECK_INTERVAL_H", "6")
 
