@@ -155,6 +155,44 @@ button:disabled:hover, button:disabled:active { transform: none; }
 .opt-desc b { color: var(--text, inherit); font-size: 12.5px; }
 .opt-desc ul { margin: 4px 0 0; padding-left: 16px; }
 .opt-desc li { margin: 1px 0; }
+
+/* ===== 液态玻璃（Liquid Glass） ===== */
+:root { --glass: rgba(255,255,255,.52); --glass-strong: rgba(255,255,255,.7); --glass-border: rgba(255,255,255,.62); --glass-spec: rgba(255,255,255,.7); --glass-shadow: 0 10px 36px rgba(31,38,135,.12); --glass-in: inset 0 1px 0 var(--glass-spec), inset 0 -1px 0 rgba(255,255,255,.18); }
+body.dark { --glass: rgba(30,30,34,.48); --glass-strong: rgba(48,48,54,.6); --glass-border: rgba(255,255,255,.16); --glass-spec: rgba(255,255,255,.24); --glass-shadow: 0 10px 36px rgba(0,0,0,.5); --glass-in: inset 0 1px 0 var(--glass-spec), inset 0 -1px 0 rgba(255,255,255,.06); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 12% 8%, rgba(0,122,255,.20), transparent 62%),
+    radial-gradient(50% 42% at 86% 12%, rgba(255,45,120,.15), transparent 62%),
+    radial-gradient(55% 45% at 82% 88%, rgba(255,149,0,.15), transparent 62%),
+    radial-gradient(50% 42% at 8% 92%, rgba(52,199,89,.13), transparent 62%),
+    radial-gradient(75% 62% at 50% 48%, rgba(175,82,222,.11), transparent 66%); }
+body.dark::before { background:
+    radial-gradient(60% 50% at 12% 8%, rgba(10,90,220,.34), transparent 62%),
+    radial-gradient(50% 42% at 86% 12%, rgba(220,40,110,.26), transparent 62%),
+    radial-gradient(55% 45% at 82% 88%, rgba(230,120,20,.22), transparent 62%),
+    radial-gradient(50% 42% at 8% 92%, rgba(30,180,90,.18), transparent 62%),
+    radial-gradient(75% 62% at 50% 48%, rgba(130,60,220,.22), transparent 66%); }
+header { background: var(--glass); border-bottom: 1px solid var(--glass-border); box-shadow: var(--glass-in); -webkit-backdrop-filter: saturate(200%) blur(24px); backdrop-filter: saturate(200%) blur(24px); }
+.card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 22px; box-shadow: var(--glass-in), var(--glass-shadow); -webkit-backdrop-filter: saturate(190%) blur(22px); backdrop-filter: saturate(190%) blur(22px); }
+.tabs { background: var(--glass); border: 1px solid var(--glass-border); box-shadow: var(--glass-in), var(--glass-shadow); -webkit-backdrop-filter: saturate(190%) blur(22px); backdrop-filter: saturate(190%) blur(22px); border-radius: 16px; }
+.tabs button { border-radius: 12px; }
+.tabs button.on { background: var(--glass-strong); box-shadow: var(--glass-in), 0 4px 14px rgba(0,0,0,.10); }
+input, select, textarea { background-color: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 12px; box-shadow: inset 0 1px 3px rgba(0,0,0,.05), inset 0 1px 0 rgba(255,255,255,.35); -webkit-backdrop-filter: saturate(160%) blur(10px); backdrop-filter: saturate(160%) blur(10px); }
+body.dark input, body.dark select, body.dark textarea { box-shadow: inset 0 1px 3px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,113,227,.22), inset 0 1px 0 rgba(255,255,255,.4); }
+button.go { background: linear-gradient(180deg, #34a3ff 0%, #0071e3 55%, #0066d6 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.12), 0 8px 22px rgba(0,113,227,.38); }
+button.go:hover { background: linear-gradient(180deg, #4cb0ff 0%, #0077ed 55%, #006de0 100%); }
+button.go:active { transform: scale(.97); }
+button.small { background: var(--glass-strong); border: 1px solid var(--glass-border); box-shadow: var(--glass-in), 0 2px 8px rgba(0,0,0,.06); -webkit-backdrop-filter: saturate(170%) blur(12px); backdrop-filter: saturate(170%) blur(12px); }
+button.small:hover { background: var(--glass-strong); filter: brightness(1.06); }
+button.opt-btn { box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.15), 0 4px 16px rgba(125,92,255,.45); }
+.job, .asset, .ep-card { background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: var(--glass-in), 0 4px 18px rgba(0,0,0,.06); -webkit-backdrop-filter: saturate(170%) blur(16px); backdrop-filter: saturate(170%) blur(16px); }
+.opt-desc { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: var(--glass-in); -webkit-backdrop-filter: saturate(170%) blur(16px); backdrop-filter: saturate(170%) blur(16px); }
+#theme-btn, #ver-bl { background: var(--glass); border: 1px solid var(--glass-border); box-shadow: var(--glass-in), var(--glass-shadow); -webkit-backdrop-filter: saturate(200%) blur(22px); backdrop-filter: saturate(200%) blur(22px); }
+#toast { border: 1px solid rgba(255,255,255,.28); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 12px 34px rgba(0,0,0,.3); -webkit-backdrop-filter: saturate(200%) blur(22px); backdrop-filter: saturate(200%) blur(22px); }
+input[type="range"]::-webkit-slider-thumb { background: linear-gradient(180deg, #ffffff, #eef1f5); box-shadow: 0 2px 8px rgba(0,0,0,.22), inset 0 1px 0 #fff, 0 0 0 .5px rgba(0,0,0,.06); }
+input[type="file"]::file-selector-button { background: var(--glass-strong); border: 1px solid var(--glass-border); box-shadow: var(--glass-in); }
+.bar { background: var(--glass-strong); box-shadow: inset 0 1px 2px rgba(0,0,0,.12); }
 </style>
 </head>
 <body>
