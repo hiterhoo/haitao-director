@@ -685,7 +685,7 @@ async function optimizePrompt(kind, fieldId, btn){
   const old = btn.textContent;
   btn.disabled = true; btn.textContent = '优化中…';
   try {
-    const r = await fetch('/api/llm/optimize', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({kind: kind, prompt: text})});
+    const r = await fetch('/api/llm/optimize', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({kind: kind, prompt: text, mode: kind === 'video' ? $('video-mode').value : ''})});
     const d = await r.json();
     if (d.ok && d.prompt) { field.value = d.prompt; }
     else alert(d.error || '优化失败');

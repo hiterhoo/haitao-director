@@ -1,1 +1,1 @@
-{"version": "1.0.11", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.11/visual-platform-v1.0.11.tar.gz", "sha256": "698bc772338f4ef45248ea61350b8761042811c03e4e218b77befeec24e44e0b", "notes": "提交任务有成功/失败提示（顶部胶囊提示）"}
+{"version": "1.0.12", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.12/visual-platform-v1.0.12.tar.gz", "sha256": "4b01e94846e9eb798c8ee54600247eee74af6c7142a6259aaa3801fe0c693508", "notes": "视频优化提示词改用 MiniMax H3 官方格式（按模式区分）"}

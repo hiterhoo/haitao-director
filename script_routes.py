@@ -484,6 +484,33 @@ def register(app, ctx):
         "audio": ("你是 Qwen3-TTS 音色设计专家。把用户的中文音色描述改写成一条英文的 voice design 指令，"
                   "包含性别、年龄感、音色质感、语速语气和语言（如 Mandarin Chinese）。只输出指令本身，不要解释。"),
     }
+    # 视频优化走 MiniMax H3 官方提示词格式（基础模式三字段 / Ref2VA 六段）
+    _H3_BASE = ("你是 MiniMax H3 提示词专家。把用户的粗略想法改写成 MiniMax H3 官方格式的视频提示词，"
+                "只输出提示词本身，不要解释。字段顺序固定，英文书写，用户指定的对白保留中文原样：\n"
+                "integrated_multimodal_description: [Shot 1] 按时间线写风格、构图、主体、动作、镜头运动"
+                "（写成自然句，如 slow push in）、对白与画内声音；多镜头时后续镜头用 [Shot 2] At 00:03.500, the camera cuts to...\n"
+                "overall_soundscape: 1-4 句环境声与物理动作声，不重复对白和配乐；全静音才写 N/A\n"
+                "non_diegetic_music: 1-3 句只有观众能听见的配乐（乐器/速度/节奏），不写情绪词；无配乐写 N/A\n"
+                "不要单独的负面提示词，要排除的东西写成普通句子放进描述里。")
+    VIDEO_SYSTEMS = {
+        "文生视频": _H3_BASE,
+        "图生视频": ("最前面先写关键帧对齐行：For the target video, at 0.00 seconds into the target video, "
+                    "<Picture 1> (from [Shot 1]) is fully referenced. 然后空一行，再写下面三字段。\n" + _H3_BASE),
+        "首尾帧视频": ("最前面先写关键帧对齐行：How the reference pictures align with the target video — "
+                      "Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; "
+                      "Picture 2 (from Shot N) aligns with the S.SS-second mark of the target video."
+                      "（N 换成真实最终镜头号，S.SS 换成时长秒数两位小数，不确定就用 5.00）然后空一行，再写下面三字段。\n" + _H3_BASE),
+        "参考生视频": ("你是 MiniMax H3 提示词专家。把用户的粗略想法改写成 MiniMax H3 Ref2VA 官方六段格式的视频提示词，"
+                      "只输出提示词本身，不要解释。字段顺序固定，英文书写，用户指定的对白保留中文原样：\n"
+                      "subject_definitions: 逐个定义参考素材的角色，如 <Subject 1> is the ... from <Picture 1>.\n"
+                      "summary: 一句话概括整条视频\n"
+                      "retention_analysis: 逐素材写保留程度，可见内容用 fully_preserved / partially_preserved / "
+                      "attribute_transfer / weak_reference，音频用 fully_copy / partially_copy / reference / weak_reference\n"
+                      "detailed_description: 按时间线详写每个镜头的主体、动作、镜头运动（自然句）和声音关系，不要只写剧情摘要\n"
+                      "overall_soundscape: 1-4 句环境声与物理动作声；全静音才写 N/A\n"
+                      "non_diegetic_music: 1-3 句配乐（乐器/速度/节奏）；无配乐写 N/A\n"
+                      "不要单独的负面提示词，要排除的东西写成普通句子。"),
+    }
 
     @app.route("/api/llm/optimize", methods=["POST"])
     def api_llm_optimize():
@@ -492,8 +519,11 @@ def register(app, ctx):
         text = str(p.get("prompt") or "").strip()
         if not text:
             return jsonify({"ok": False, "error": "先写点内容再优化"}), 400
+        system = OPT_SYSTEMS.get(kind, OPT_SYSTEMS["image"])
+        if kind == "video":
+            system = VIDEO_SYSTEMS.get(str(p.get("mode") or ""), VIDEO_SYSTEMS["参考生视频"])
         try:
-            out = _chat(_cfg(h3), OPT_SYSTEMS.get(kind, OPT_SYSTEMS["image"]), text, timeout=120, want_json=False)
+            out = _chat(_cfg(h3), system, text, timeout=120, want_json=False)
         except Exception as e:
             return jsonify({"ok": False, "error": str(e)}), 400
         out = str(out or "").strip().strip('"').strip("「」").strip()
