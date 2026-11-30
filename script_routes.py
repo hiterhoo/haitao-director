@@ -430,6 +430,42 @@ def register(app, ctx):
         h3.save_json(CFG_NAME, c)
         return jsonify({"ok": True, "has_key": bool(c["api_key"]), "key_hint": _mask(c["api_key"])})
 
+    @app.route("/api/llm/models", methods=["POST"])
+    def api_llm_models():
+        # 获取模型列表：用页面上刚填的地址/Key（没填的用已保存的），
+        # 调 OpenAI 兼容的 GET /models，免得用户猜模型名
+        p = request.get_json(force=True, silent=True) or {}
+        saved = _cfg(h3)
+        base = _norm_base(p.get("base_url")) or saved["base_url"]
+        key = str(p.get("api_key") or "").strip()
+        if not key or key.startswith("•"):
+            key = saved["api_key"]
+        if not base:
+            return jsonify({"ok": False, "error": "先填 API 地址"}), 400
+        if not key:
+            return jsonify({"ok": False, "error": "先填 API Key"}), 400
+        req = urllib.request.Request(
+            base + "/models",
+            headers={"Authorization": "Bearer " + key},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                data = json.loads(r.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            hint = "（Key 可能不对）" if e.code in (401, 403) else ""
+            return jsonify({"ok": False, "error": "获取模型失败：HTTP %s %s" % (e.code, hint)}), 400
+        except Exception as e:
+            return jsonify({"ok": False, "error": "获取模型失败：%s" % str(e)[:200]}), 400
+        models = []
+        for m in (data.get("data") or []):
+            mid = m.get("id") if isinstance(m, dict) else None
+            if mid:
+                models.append(str(mid))
+        if not models:
+            return jsonify({"ok": False, "error": "接口没返回模型列表，可能这家不支持 /models，模型名请手动填"}), 400
+        return jsonify({"ok": True, "models": sorted(models)})
+
     @app.route("/api/llm/test", methods=["POST"])
     def api_llm_test():
         try:

@@ -310,9 +310,11 @@ button:disabled:hover, button:disabled:active { transform: none; }
       <input id="llm-model" placeholder="模型名，如 deepseek-chat" style="flex:1;min-width:160px">
     </div>
     <input id="llm-base" placeholder="API 地址，如 https://api.deepseek.com/v1" style="margin-top:6px">
+    <select id="llm-model-list" hidden style="margin-top:6px" onchange="pickModel()"><option value="">从列表选模型…</option></select>
     <div style="display:flex;gap:8px;margin-top:6px">
       <input id="llm-key" type="password" placeholder="API Key" style="flex:1">
       <button class="small" onclick="saveLlmCfg()">保存设置</button>
+      <button class="small" onclick="fetchModels()">获取模型</button>
       <button class="small" onclick="testLlm()">测试连接</button>
       <button class="small" onclick="clearLlmKey()">清除 Key</button>
     </div>
@@ -645,6 +647,20 @@ function fmtDur(s){ s = Math.round(s || 0); if (s >= 3600) return Math.floor(s/3
 function llmPreset(){ const p = LLM_PRESETS[$('llm-preset').value]; if (p) { $('llm-base').value = p[0]; $('llm-model').value = p[1]; } }
 async function loadLlmCfg(){ try { const r = await fetch('/api/llm/config'); const d = await r.json(); $('llm-base').value = d.base_url || ''; $('llm-model').value = d.model || ''; $('llm-key').placeholder = d.has_key ? ('已保存 ' + d.key_hint + '，留空不改') : 'API Key'; $('llm-status').textContent = d.has_key ? ('已配置 Key（' + d.key_hint + '）') : '还没填 Key，填好后点保存设置。'; } catch(e) {} }
 async function saveLlmCfg(){ const body = {base_url: $('llm-base').value.trim(), model: $('llm-model').value.trim()}; const k = $('llm-key').value.trim(); if (k) body.api_key = k; const r = await fetch('/api/llm/config', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)}); const d = await r.json(); if (d.ok) { $('llm-key').value = ''; await loadLlmCfg(); $('llm-status').textContent = '已保存。'; } else alert(d.error || '保存失败'); }
+async function fetchModels(){
+  const st = $('llm-status'); st.textContent = '获取模型中…';
+  try {
+    const r = await fetch('/api/llm/models', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({base_url: $('llm-base').value.trim(), api_key: $('llm-key').value.trim()})});
+    const d = await r.json();
+    if (!d.ok) { st.textContent = d.error || '获取失败'; return; }
+    const sel = $('llm-model-list');
+    sel.innerHTML = '<option value="">从列表选模型…（共 ' + d.models.length + ' 个）</option>' + d.models.map(m=>'<option>'+esc(m)+'</option>').join('');
+    sel.hidden = false;
+    st.textContent = '拿到 ' + d.models.length + ' 个模型，点上面的下拉选一个（选好记得保存设置）。';
+  } catch(e) { st.textContent = '获取失败：' + e.message; }
+}
+function pickModel(){ const v = $('llm-model-list').value; if (v) $('llm-model').value = v; }
 async function testLlm(){ $('llm-status').textContent = '测试中…'; const r = await fetch('/api/llm/test', {method:'POST'}); const d = await r.json(); $('llm-status').textContent = d.ok ? ('连接正常，模型回复：' + d.reply) : ('连接失败：' + (d.error || '')); }
 async function clearLlmKey(){ if (!confirm('确定清除已保存的 API Key？')) return; const r = await fetch('/api/llm/config', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({clear_key: true})}); const d = await r.json(); if (d.ok) { await loadLlmCfg(); $('llm-status').textContent = 'Key 已清除。'; } }
 // 优化提示词：调「API配置」里配的大模型，把粗略想法改写成专业提示词，写回原输入框
