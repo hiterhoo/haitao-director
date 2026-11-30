@@ -446,7 +446,7 @@ def apply_params(workflow, params):
 
     # --- TTS 设计音色：音色描述 / 情绪 / 种子写进 VoiceDesign 节点 ---
     # 预设音色：描述 + 固定种子，保证同一预设每次都是同一个声音。
-    _EMO_EN = {"平静": "calm", "紧张": "tense", "愤怒": "angry", "悲伤": "sad"}
+    _EMO_EN = {"平静": "calm", "开心": "happy", "兴奋": "excited", "温柔": "gentle", "严肃": "serious", "紧张": "tense", "愤怒": "angry", "悲伤": "sad", "害怕": "fearful", "惊讶": "surprised", "低语": "soft whispering", "哭腔": "tearful", "疲惫": "tired", "讽刺": "sarcastic"}
     _VOICE_PRESETS = {
         "男声": ("A clear adult male voice speaking Mandarin Chinese, natural and steady tone", 42),
         "女声": ("A clear adult female voice speaking Mandarin Chinese, gentle and natural tone", 7),

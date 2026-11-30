@@ -1,1 +1,1 @@
-{"version": "1.0.14", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.14/visual-platform-v1.0.14.tar.gz", "sha256": "487cdd59512670388d21e998e676748589f901d8e9ab5d7b977d130cf3082ab3", "notes": "提示词框与说明框等高对齐"}
+{"version": "1.0.15", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.15/visual-platform-v1.0.15.tar.gz", "sha256": "47d6af5789561c45e99e0c10c3b98a9078fc7a9769651d575dfeaed8bcd8e924", "notes": "音频情绪选项从 4 个加到 14 个"}
