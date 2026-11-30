@@ -241,7 +241,7 @@ def _merge_globals(episodes):
 def do_split(text, cfg, title_hint="", progress_cb=None):
     # 配置没填全就直接报错，不要让每一集都“失败”一遍还假装拆分成功
     if not cfg["base_url"] or not cfg["api_key"] or not cfg["model"]:
-        raise RuntimeError("LLM 接口未配置完整：请先在剧本页签填 API 地址、Key 和模型名")
+        raise RuntimeError("LLM 接口未配置完整：请先在「API配置」页签填 API 地址、Key 和模型名")
     chunks = split_local(text)
     episodes = []
     title = title_hint.strip()
@@ -329,7 +329,7 @@ def _norm_shot(s, no):
 
 def do_storyboard(script, episode, cfg, progress_cb=None):
     if not cfg["base_url"] or not cfg["api_key"] or not cfg["model"]:
-        raise RuntimeError("LLM 接口未配置完整：请先在剧本页签填 API 地址、Key 和模型名")
+        raise RuntimeError("LLM 接口未配置完整：请先在「API配置」页签填 API 地址、Key 和模型名")
     lines = []
     lines.append("剧名：%s" % script.get("title", ""))
     lines.append("本集：第%s集 %s" % (episode.get("episode"), episode.get("title", "")))
@@ -464,7 +464,7 @@ def register(app, ctx):
             return jsonify({"ok": False, "error": "剧本超过 50 万字，请分段拆分（避免一次调用太多 API）"}), 400
         cfg = _cfg(h3)
         if not cfg["base_url"] or not cfg["api_key"] or not cfg["model"]:
-            return jsonify({"ok": False, "error": "LLM 接口未配置完整：请先在剧本页签填 API 地址、Key 和模型名"}), 400
+            return jsonify({"ok": False, "error": "LLM 接口未配置完整：请先在「API配置」页签填 API 地址、Key 和模型名"}), 400
         title = str(p.get("title") or "")
         task_id = uuid.uuid4().hex[:12]
         with _SPLIT_LOCK:
@@ -514,7 +514,7 @@ def register(app, ctx):
             return jsonify({"ok": False, "error": "集数不存在"}), 404
         cfg = _cfg(h3)
         if not cfg["base_url"] or not cfg["api_key"] or not cfg["model"]:
-            return jsonify({"ok": False, "error": "LLM 接口未配置完整：请先在剧本页签填 API 地址、Key 和模型名"}), 400
+            return jsonify({"ok": False, "error": "LLM 接口未配置完整：请先在「API配置」页签填 API 地址、Key 和模型名"}), 400
         task_id = uuid.uuid4().hex[:12]
         with _SPLIT_LOCK:
             _SPLIT_TASKS[task_id] = {"kind": "storyboard", "status": "running", "done": 0, "total": 1,

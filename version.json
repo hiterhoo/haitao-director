@@ -1,1 +1,1 @@
-{"version": "1.0.5", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.5/visual-platform-v1.0.5.tar.gz", "sha256": "19969232a167d417ac9a352fd3a6b325089e6402d6af736501ca396bba0429aa", "notes": "资产显示生成用时；各页签资产按类型分类+5个分页；任务队列5个分页、结果点击展开、每任务独立卡片；全屏自适应；苹果风界面；新增 API配置页签与优化提示词；点版本号检查更新"}
+{"version": "1.0.6", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.6/visual-platform-v1.0.6.tar.gz", "sha256": "ffe9b4b94768510a27213052dbf64532dc23caaa4c4468a1d66ad37daacfbeb5", "notes": "修正未配置 API 时的提示文案（指向 API配置页签）"}
