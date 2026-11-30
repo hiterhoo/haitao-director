@@ -184,8 +184,8 @@ button:disabled:hover, button:disabled:active { transform: none; }
     <label>提示词 <button class="opt-btn" onclick="optimizePrompt('image', 'img-prompt', this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>优化提示词</button></label>
     <textarea id="img-prompt" rows="2"></textarea>
     <div class="grid">
-      <div><label>比例</label><select id="img-ratio"><option>9:16</option><option>16:9</option><option>1:1</option><option>4:3</option><option>3:4</option></select></div>
-      <div><label>分辨率</label><select id="img-res"><option>1536×864</option><option>1344×768</option><option>1024×1024</option><option>768×1344</option><option>1024×1536</option></select></div>
+      <div><label>比例</label><select id="img-ratio" onchange="syncImgRes()"><option>9:16</option><option>16:9</option><option>1:1</option><option>4:3</option><option>3:4</option></select></div>
+      <div><label>分辨率</label><select id="img-res"></select></div>
       <div><label>张数</label><select id="img-count"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
       <div><label>风格</label><select id="img-style"><option value="根据提示词自动生成">根据提示词自动生成</option><option>漫画</option><option>写实</option><option>日漫</option><option>水彩</option></select></div>
       <div><label>CFG（Qwen-Image 2.1 默认 1，后端锁定）</label><input value="1" disabled></div>
@@ -237,8 +237,6 @@ button:disabled:hover, button:disabled:active { transform: none; }
       <div><label>比例</label><select id="video-ratio"><option>9:16</option><option>16:9</option><option>1:1</option></select></div>
       <div><label>时长</label><select id="video-dur"><option>5秒</option><option>10秒</option><option>15秒</option></select></div>
       <div><label>步数（已锁死 8 步 Turbo）</label><input value="8步 Turbo" disabled></div>
-      <div><label>参考强度</label><select id="video-ref"><option>0.5</option><option>0.8</option><option selected>1.0</option></select></div>
-      <div><label>运镜</label><select id="video-cam"><option>推镜头</option><option>拉远</option><option>左平移</option><option>右平移</option><option>升降</option></select></div>
     </div>
     <label>补充功能</label>
     <div><label><input type="checkbox" class="video-extra" value="放大到1080P"> 放大到 1080P（生成完自动超分，多一条任务）</label></div>
@@ -342,7 +340,7 @@ button:disabled:hover, button:disabled:active { transform: none; }
     <div id="script-result" style="margin-top:10px"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="jobs-card">
     <b><svg class="ic" viewBox="0 0 24 24"><path d="m12 2 9 4.9-9 4.9-9-4.9Z"/><path d="m3 11.9 9 4.9 9-4.9"/><path d="m3 16.9 9 4.9 9-4.9"/></svg>生成队列</b> <button class="small" onclick="clearJobs()"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>清空队列</button>
     <div id="jobs" style="margin-top:6px">暂无任务。</div>
     <div id="jobs-pager" style="margin-top:8px"></div>
@@ -361,11 +359,14 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.remove('on'));
   b.classList.add('on');
   ['img','video','audio','assets','script','apicfg'].forEach(t => $('tab-'+t).hidden = t !== b.dataset.tab);
+  $('jobs-card').hidden = b.dataset.tab === 'apicfg';  // API配置页签只显示配置，不带队列
   if (['assets','img','video','audio'].includes(b.dataset.tab)) loadAssets();
   if (b.dataset.tab === 'script') { loadLlmCfg(); loadScriptList(); }
 });
 function extras(cls){ return [...document.querySelectorAll('.'+cls+':checked')].map(e => e.value); }
 function imgModeChange(){ $('img-upload-box').hidden = $('img-mode').value !== '图生图'; }
+const IMG_RES = {'9:16':['768×1344','576×1024'],'16:9':['1344×768','1536×864'],'1:1':['1024×1024'],'4:3':['1152×864'],'3:4':['864×1152']};
+function syncImgRes(){ const r = $('img-ratio').value, sel = $('img-res'), cur = sel.value; const opts = IMG_RES[r] || ['1024×1024']; sel.innerHTML = opts.map(o=>'<option'+(o===cur?' selected':'')+'>'+o+'</option>').join(''); }
 const VIDEO_TPL = {
   establishing: {prompt: '大全景建立镜头，交代环境与空间关系，人物比例较小，氛围感强', camera: '拉远'},
   medium: {prompt: '中景对话镜头，人物半身入画，表情自然，目光交流，背景适度虚化', camera: '推镜头'},
@@ -380,12 +381,6 @@ function applyVideoTpl(){
   const t = VIDEO_TPL[key];
   const ta = $('video-prompt');
   if (ta) ta.value = t.prompt;
-  const cam = $('video-cam');
-  if (cam && t.camera) {
-    for (let i = 0; i < cam.options.length; i++) {
-      if (cam.options[i].text === t.camera || cam.options[i].value === t.camera) { cam.selectedIndex = i; break; }
-    }
-  }
 }
 function videoModeChange(){
   const m = $('video-mode').value;
@@ -440,11 +435,11 @@ function removeImgFile(i){ imgFiles.splice(i,1); renderImgFiles(); }
 function removeVideoImage(i){ videoImages.splice(i,1); renderVideoFiles(); }
 function removeVideoVideo(i){ videoVideos.splice(i,1); renderVideoFiles(); }
 function removeVideoAudio(i){ videoAudios.splice(i,1); renderVideoFiles(); }
-function imgParams(){ return {mode:$('img-mode').value, prompt:$('img-prompt').value, negative:$('img-neg').value, ratio:$('img-ratio').value, resolution:$('img-res').value, count:$('img-count').value, style:$('img-style').value, seed:$('img-seed').value, denoise:$('img-denoise').value, images: imgFiles.map(f=>f.filename)}; }
+function imgParams(){ const m = $('img-mode').value; return {mode:m, prompt:$('img-prompt').value, negative:$('img-neg').value, ratio:$('img-ratio').value, resolution:$('img-res').value, count:$('img-count').value, style:$('img-style').value, seed:$('img-seed').value, denoise:$('img-denoise').value, images: m === '图生图' ? imgFiles.map(f=>f.filename) : []}; }
 function videoParams(){
   const m = $('video-mode').value;
   const imgs = videoImages.map(f=>f.filename);
-  return {mode:m, prompt:$('video-prompt').value, project:$('style-project').value, shot:$('style-shot').value, ratio:$('video-ratio').value, duration:$('video-dur').value, ref_strength:$('video-ref').value, camera:$('video-cam').value, extra:extras('video-extra'),
+  return {mode:m, prompt:$('video-prompt').value, project:$('style-project').value, shot:$('style-shot').value, ratio:$('video-ratio').value, duration:$('video-dur').value, extra:extras('video-extra'),
     first_image: m==='文生视频' ? null : (imgs[0] || null), last_image: m==='首尾帧视频' ? (imgs[1] || null) : null,
     images: m==='文生视频' ? [] : m==='参考生视频' ? imgs : imgs.slice(0, m==='首尾帧视频'?2:1),
     videos: m==='参考生视频' ? videoVideos.map(f=>f.filename) : [],
@@ -497,7 +492,7 @@ function jobStatusText(j){
   if (j.status === 'queued') return '排队中' + (j.queue_position ? ' · 第 ' + j.queue_position + ' 位' : '');
   if (j.status === 'running') return '正在生成 ' + (j.progress||0) + '% · 已用 ' + (j.elapsed||0) + ' 秒' + (j.node ? ' · 节点 ' + j.node : '');
   if (j.status === 'done') return '已完成 · 用时 ' + (j.elapsed||0) + ' 秒';
-  if (j.status === 'failed') return '失败' + (j.note ? ' · ' + j.note : '');
+  if (j.status === 'failed') return '失败';
   return j.status;
 }
 let lastJobsSig = '';
@@ -518,8 +513,8 @@ async function tailJob(id){ const r = await fetch('/api/tail/' + id, {method:'PO
 async function clearAssets(){ if (!confirm('确定清空全部资产文件吗？已完成/失败的任务记录也会一并清除。')) return; const r = await fetch('/api/assets/clear', {method:'POST'}); const d = await r.json(); alert('已删除 ' + (d.deleted || 0) + ' 个文件，清除 ' + (d.jobs_removed || 0) + ' 条已完成/失败任务记录'); loadAssets(); loadJobs(); }
 async function clearJobs(){ if (!confirm('确定清空队列吗？已完成、失败和排队中的任务记录及文件都会删除，正在运行的任务保留。')) return; const r = await fetch('/api/jobs/clear', {method:'POST'}); const d = await r.json(); alert('已清除 ' + (d.removed || 0) + ' 条任务' + (d.kept_running ? '，保留 ' + d.kept_running + ' 条运行中' : '')); lastJobsSig = ''; loadJobs(); }
 function notifyDone(j){ try { if (window.Notification && Notification.permission === 'granted') new Notification('任务完成', {body: (j.params && j.params.name) || j.id}); } catch (e) {} }
-function saveParams(){ try { const o = {}; document.querySelectorAll('input, select, textarea').forEach(el => { if (el.id && el.type !== 'file' && el.id !== 'llm-key' && el.id !== 'script-text') o[el.id] = el.type === 'checkbox' ? el.checked : el.value; }); localStorage.setItem('h3params2', JSON.stringify(o)); } catch (e) {} }
-function restoreParams(){ try { const o = JSON.parse(localStorage.getItem('h3params2') || '{}'); Object.keys(o).forEach(id => { const el = document.getElementById(id); if (!el || el.type === 'file') return; if (el.type === 'checkbox') el.checked = !!o[id]; else el.value = o[id]; }); } catch (e) {} }
+function saveParams(){ try { const o = {}; document.querySelectorAll('input, select, textarea').forEach(el => { if (el.id && el.type !== 'file' && !el.id.startsWith('llm-') && el.id !== 'script-text') o[el.id] = el.type === 'checkbox' ? el.checked : el.value; }); localStorage.setItem('h3params2', JSON.stringify(o)); } catch (e) {} }
+function restoreParams(){ try { const o = JSON.parse(localStorage.getItem('h3params2') || '{}'); Object.keys(o).forEach(id => { if (id.startsWith('llm-')) return; const el = document.getElementById(id); if (!el || el.type === 'file') return; if (el.type === 'checkbox') el.checked = !!o[id]; else el.value = o[id]; }); } catch (e) {} }
 async function loadJobs(){
   let d;
   try { const r = await fetch('/api/jobs'); d = await r.json(); } catch (e) { return; }
@@ -988,7 +983,7 @@ async function clickVersion(){
   if (!u.ok) { if (vb) vb.textContent = oldText; alert(u.error || '更新失败'); return; }
   waitNewVersion(oldVer);
 }
-function __safe(f){try{f()}catch(e){console.error(e);document.title="INIT-ERR:"+e.message}} __safe(applyTheme); setInterval(applyTheme, 60000); __safe(loadLlmCfg); __safe(loadScriptList); __safe(restoreParams); __safe(videoModeChange); __safe(audioModeChange); __safe(imgModeChange); __safe(loadHealth); __safe(loadGpu); __safe(loadJobs); setInterval(loadJobs, 2000); setInterval(loadHealth, 10000); setInterval(loadGpu, 5000);
+function __safe(f){try{f()}catch(e){console.error(e);document.title="INIT-ERR:"+e.message}} __safe(applyTheme); setInterval(applyTheme, 60000); __safe(loadLlmCfg); __safe(loadScriptList); __safe(restoreParams); __safe(syncImgRes); __safe(videoModeChange); __safe(audioModeChange); __safe(imgModeChange); __safe(loadHealth); __safe(loadGpu); __safe(loadJobs); setInterval(loadJobs, 2000); setInterval(loadHealth, 10000); setInterval(loadGpu, 5000);
 </script>
 </body>
 </html>

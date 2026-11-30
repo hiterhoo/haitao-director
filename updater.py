@@ -267,7 +267,10 @@ def _auto_loop(base, parent, config, ctx):
         try:
             info = check_remote(config)
             if info.get("ok") and info.get("has_update"):
-                if getattr(config, "AUTO_UPDATE", True) and _queue_idle(ctx):
+                if not info.get("sha256"):
+                    # 清单没给 sha256 就不自动装：自动拉代码覆盖自己必须有校验
+                    _log(base, "发现新版 v%s，但更新清单没有 sha256，跳过自动更新（可手动更新）" % info["latest"])
+                elif getattr(config, "AUTO_UPDATE", True) and _queue_idle(ctx):
                     _log(base, "发现新版 v%s（当前 v%s），队列空闲，自动更新" % (info["latest"], info["current"]))
                     _remote_apply(base, parent, config, info)
                     return  # 已触发重启，本进程即将被替换

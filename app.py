@@ -11,6 +11,7 @@
 - 结果直显：任务完成时 history 里的 outputs 转成 /api/view 链接，
   前端直接 <img> / <video> / <audio> 显示，不用进 ComfyUI。
 """
+import hmac
 import json
 import mimetypes
 import os
@@ -40,6 +41,43 @@ from comfy_client import (
 )
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 300 * 1024 * 1024  # 上传/更新包体积上限，防写爆磁盘
+
+_LOGIN_HTML = """<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>海影-AI漫剧工作台 · 登录</title>
+<style>body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f5f5f7;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}
+.box{background:#fff;border-radius:18px;padding:28px;max-width:360px;width:90%;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+h1{font-size:19px;margin:0 0 8px}p{color:#6e6e73;font-size:13px;line-height:1.6}
+input{width:100%;box-sizing:border-box;padding:11px 14px;border:1px solid #d2d2d7;border-radius:12px;font-size:15px;margin:10px 0}
+button{width:100%;padding:11px;border:none;border-radius:999px;background:#0071e3;color:#fff;font-size:15px;cursor:pointer}</style></head>
+<body><div class="box"><h1>海影-AI漫剧工作台</h1><p>请输入访问口令。口令在实例的 <code>data/update_token.txt</code> 里（和更新口令同一个）。</p>
+<input id="t" type="password" placeholder="访问口令" onkeydown="if(event.key==='Enter')go()">
+<button onclick="go()">进入</button></div>
+<script>function go(){var v=document.getElementById('t').value.trim();if(!v)return;document.cookie='h3token='+encodeURIComponent(v)+';path=/;max-age=2592000';location.href='/';}</script>
+</body></html>"""
+
+
+@app.before_request
+def _check_access():
+    # 全站鉴权：公网容器地址谁拿到谁就能烧 GPU/删资产，必须有口令。
+    # 口令与更新口令共用（data/update_token.txt 或环境变量 UPDATE_TOKEN）。
+    # 带法：cookie h3token / 请求头 X-Access-Token / ?token=（脚本用）。
+    # /api/health 豁免：更新器重启后靠它探活。config.ACCESS_AUTH=false 可关。
+    if not getattr(config, "ACCESS_AUTH", True):
+        return None
+    if request.path == "/api/health":
+        return None
+    try:
+        token = updater.get_token(config.BASE)
+    except Exception:
+        token = ""
+    given = (request.cookies.get("h3token") or request.headers.get("X-Access-Token")
+             or request.args.get("token") or "")
+    if token and given and hmac.compare_digest(str(given), str(token)):
+        return None
+    if request.path.startswith("/api/"):
+        return jsonify({"ok": False, "error": "需要访问口令"}), 401
+    return _LOGIN_HTML, 401
 os.makedirs(config.OUTPUT_DIR, exist_ok=True)
 os.makedirs(config.COMFYUI_INPUT_DIR, exist_ok=True)
 os.makedirs(config.COMFYUI_OUTPUT_DIR, exist_ok=True)
@@ -107,6 +145,12 @@ def _inside(base, path):
 
 def _snapshot_jobs():
     with JOBS_LOCK:
+        # 裁剪：已结束任务只留最新 300 条，防止 jobs.json 只增不减越写越慢
+        finished = [j for j in JOBS.values() if j.get("status") in ("done", "failed")]
+        if len(finished) > 300:
+            finished.sort(key=lambda j: j.get("created") or 0)
+            for j in finished[:-300]:
+                JOBS.pop(j.get("id"), None)
         return {k: h3.clean_job(v) for k, v in JOBS.items()}
 
 
@@ -420,7 +464,8 @@ def apply_params(workflow, params):
         if not instruct and emo:
             instruct = "A voice speaking Mandarin Chinese, %s tone" % emo
         elif instruct and emo and params.get("emotion") != "平静":
-            instruct = instruct + ", speaking in a %s tone" % emo
+            _art = "an" if emo[:1].lower() in "aeiou" else "a"
+            instruct = instruct + ", speaking in %s %s tone" % (_art, emo)
         if instruct:
             tts_in["instruct"] = instruct
         # 页面给了种子用页面的；没给（随机）时用预设的固定种子，
@@ -724,7 +769,7 @@ def _run_job(job):
             job["params"] = params
 
     job["status"] = "running"
-    job["started"] = time.time()
+    job["started"] = job.get("started") or time.time()
     job["finished"] = None
     job["progress"] = 0
     if config.MOCK_MODE:
@@ -736,23 +781,39 @@ def _run_job(job):
         job["finished"] = time.time()
         job["note"] = "模拟模式，未真生成。部署后关掉 MOCK_MODE 即走真实 ComfyUI。"
         return
-    workflow = load_workflow(job["workflow_file"])
-    if workflow is None:
-        job["status"] = "failed"
-        job["finished"] = time.time()
-        job["note"] = "缺少 workflow 文件：%s，请从 ComfyUI 导出放进 workflows/" % job["workflow_file"]
-        return
-    workflow, missing = apply_params(workflow, job["params"])
-    if missing:
-        job["note"] = "；".join(missing)
     client_id = uuid.uuid4().hex[:12]
-    prompt_id, err = submit_prompt(config.COMFYUI_URL, workflow, client_id)
+    prompt_id = None
+    _old_pid = job.get("prompt_id")
+    if _old_pid:
+        # 平台重启后恢复的任务：先查 ComfyUI 队列，还在跑/排队就接着等，
+        # 绝不重复提交（旧 prompt 还在烧算力，再提交一份就是双倍花钱）
+        try:
+            _rq, _pq = get_queue(config.COMFYUI_URL)
+            _ids = {str(x[1]) for x in (_rq + _pq) if isinstance(x, (list, tuple)) and len(x) > 1}
+        except Exception:
+            _ids = set()
+        if _old_pid in _ids:
+            prompt_id = _old_pid
+            job["note"] = "平台重启后接续等待已提交的任务"
     if not prompt_id:
-        job["status"] = "failed"
-        job["finished"] = time.time()
-        job["note"] = "提交 ComfyUI 失败：%s" % err
-        return
-    job["prompt_id"] = prompt_id
+        workflow = load_workflow(job["workflow_file"])
+        if workflow is None:
+            job["status"] = "failed"
+            job["finished"] = time.time()
+            job["note"] = "缺少 workflow 文件：%s，请从 ComfyUI 导出放进 workflows/" % job["workflow_file"]
+            return
+        workflow, missing = apply_params(workflow, job["params"])
+        _sz = _parse_size(job["params"])
+        _notes = (["实际尺寸 %d×%d" % _sz] if _sz else []) + list(missing)
+        if _notes:
+            job["note"] = "；".join(_notes)
+        prompt_id, err = submit_prompt(config.COMFYUI_URL, workflow, client_id)
+        if not prompt_id:
+            job["status"] = "failed"
+            job["finished"] = time.time()
+            job["note"] = "提交 ComfyUI 失败：%s" % err
+            return
+        job["prompt_id"] = prompt_id
     # WebSocket 收真实采样进度；失败则轮询队列兜底。
     stop_event = threading.Event()
     progress_holder = {"done": False}
@@ -1063,8 +1124,9 @@ def video():
         "videos": (p.get("videos") or [])[:config.REF_LIMITS["videos"]],
         "audios": (p.get("audios") or [])[:config.REF_LIMITS["audios"]],
     }
-    # 图生视频 / 首尾帧视频走 FL2VA 工作流（首帧真锁定），其余走 Ref2VA 参考生视频。
-    wf = config.VIDEO_FL2VA_WORKFLOW if mode in ("图生视频", "首尾帧视频") else config.VIDEO_WORKFLOW
+    # 图生/首尾帧走 FL2VA（首帧真锁定）；文生视频也走 FL2VA（不接首帧就是纯文生，
+    # 比 Ref2VA 塞一张 1x1 占位图当参考条件干净）；只有参考生视频走 Ref2VA。
+    wf = config.VIDEO_WORKFLOW if mode == "参考生视频" else config.VIDEO_FL2VA_WORKFLOW
     return jsonify({"job_id": new_job("video", wf, params)})
 
 
@@ -1103,6 +1165,13 @@ def jobs():
                     raise
     for j in items:
         j.pop("outputs", None)
+        # 文件已被删/清空的别再给前端链接，免得裂图 + 下载 404
+        _fs = []
+        for _f in j.get("files") or []:
+            _fn = (_f.get("path") or _f.get("filename")) if isinstance(_f, dict) else _f
+            if _fn and os.path.isfile(os.path.join(config.COMFYUI_OUTPUT_DIR, _fn)):
+                _fs.append(_f)
+        j["files"] = _fs
     for j in items:
         # 已用时间：跑完的任务用 finished 停表，不再一直涨；还在跑的才按当前时间算
         j["elapsed"] = round((j.get("finished") or time.time()) - (j.get("started") or j["created"]))

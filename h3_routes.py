@@ -139,8 +139,13 @@ def register(app, ctx):
             return jsonify({"ok": False, "error": "任务不存在"}), 404
         if request.method == "GET":
             # 单个任务查询：队列列表只回最近 30 条，老任务的状态靠这个查
-            j = dict(job)
+            # 深拷贝再序列化：worker 会原地改 files，浅拷贝会竞态 500
+            import copy as _copy
+            with ctx["JOBS_LOCK"]:
+                j = _copy.deepcopy(job)
             j.pop("outputs", None)
+            j["files"] = [f for f in (j.get("files") or [])
+                          if _find_output(ctx, (f.get("path") or f.get("filename")) if isinstance(f, dict) else f)]
             j["elapsed"] = round((j.get("finished") or time.time()) - (j.get("started") or j.get("created") or time.time()))
             return jsonify({"ok": True, "job": j})
         if request.method == "DELETE":
@@ -154,7 +159,8 @@ def register(app, ctx):
                         os.remove(fp)
                     except OSError:
                         pass
-            JOBS.pop(jid, None)
+            with ctx["JOBS_LOCK"]:
+                JOBS.pop(jid, None)
             _save(ctx)
             return jsonify({"ok": True})
         p = request.get_json(force=True, silent=True) or {}
@@ -197,7 +203,8 @@ def register(app, ctx):
         project = os.path.basename(project).strip()
         if not project or project in (".", ".."):
             return jsonify({"ok": False, "error": "项目名不合法"}), 400
-        jobs = [j for j in JOBS.values() if (j.get("params") or {}).get("project") == project]
+        with ctx["JOBS_LOCK"]:
+            jobs = [dict(j) for j in JOBS.values() if (j.get("params") or {}).get("project") == project]
         zip_path = os.path.join(config.COMFYUI_OUTPUT_DIR, "%s_%d.zip" % (project, int(time.time())))
         made = h3.make_zip(project, jobs, config.COMFYUI_OUTPUT_DIR, zip_path)
         if not made:
@@ -264,8 +271,9 @@ def register(app, ctx):
         # 正在运行的任务不动（worker 还在写它），返回保留数。
         removed = 0
         kept = 0
-        for jid in list(JOBS.keys()):
-            job = JOBS.get(jid)
+        with ctx["JOBS_LOCK"]:
+            _items = [(jid, JOBS.get(jid)) for jid in list(JOBS.keys())]
+        for jid, job in _items:
             if not job:
                 continue
             if job.get("status") == "running":
@@ -279,7 +287,8 @@ def register(app, ctx):
                         os.remove(fp)
                     except OSError:
                         pass
-            JOBS.pop(jid, None)
+            with ctx["JOBS_LOCK"]:
+                JOBS.pop(jid, None)
             removed += 1
         _save(ctx)
         return jsonify({"ok": True, "removed": removed, "kept_running": kept})

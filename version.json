@@ -1,1 +1,1 @@
-{"version": "1.0.6", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.6/visual-platform-v1.0.6.tar.gz", "sha256": "ffe9b4b94768510a27213052dbf64532dc23caaa4c4468a1d66ad37daacfbeb5", "notes": "修正未配置 API 时的提示文案（指向 API配置页签）"}
+{"version": "1.0.7", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.7/visual-platform-v1.0.7.tar.gz", "sha256": "c46b31506a0b27c57b9acd512d2d6e79b599c8fc7c471cd1c8321ddc8692157d", "notes": "修重复入队/重启重复提交；全站访问口令；上传上限；episode字符串兜底；分辨率联动；文生视频走FL2VA；死参数下线；任务接口加锁；jobs裁剪；自动更新强制sha256"}

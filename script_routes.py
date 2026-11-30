@@ -359,7 +359,15 @@ def do_storyboard(script, episode, cfg, progress_cb=None):
     return shots
 
 
-def _ensure_input(config, filename):
+def _ep_no(v):
+    """集数统一转 int 再比：前端发 int、外部调用可能发字符串 "1"，都认。"""
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return v
+
+
+def _ensure_input(config, filename, warnings=None):
     """参考图要能被 ComfyUI 的 LoadImage 找到：文件在 output 里就复制一份到 input。
     返回可在工作流里用的文件名（找不到返回原名，让 ComfyUI 自己报错）。"""
     if not filename:
@@ -384,8 +392,12 @@ def _ensure_input(config, filename):
             shutil.copyfile(cand, in_path)
             return base
         except OSError:
-            return filename
-    return filename
+            if warnings is not None:
+                warnings.append("参考图复制失败：%s" % base)
+            return ""
+    if warnings is not None:
+        warnings.append("参考图找不到：%s" % base)
+    return ""
 
 
 def _load_scripts(h3):
@@ -508,8 +520,8 @@ def register(app, ctx):
         s = scripts.get(str(p.get("script_id") or ""))
         if not s:
             return jsonify({"ok": False, "error": "剧本不存在"}), 404
-        ep_no = p.get("episode")
-        ep = next((e for e in s.get("episodes") or [] if e.get("episode") == ep_no), None)
+        ep_no = _ep_no(p.get("episode"))
+        ep = next((e for e in s.get("episodes") or [] if _ep_no(e.get("episode")) == ep_no), None)
         if ep is None:
             return jsonify({"ok": False, "error": "集数不存在"}), 404
         cfg = _cfg(h3)
@@ -567,8 +579,8 @@ def register(app, ctx):
             s = scripts.get(str(p.get("script_id") or ""))
             if not s:
                 return jsonify({"ok": False, "error": "剧本不存在"}), 404
-            ep_no = p.get("episode")
-            ep = next((e for e in s.get("episodes") or [] if e.get("episode") == ep_no), None)
+            ep_no = _ep_no(p.get("episode"))
+            ep = next((e for e in s.get("episodes") or [] if _ep_no(e.get("episode")) == ep_no), None)
             if ep is None or not ep.get("shots"):
                 return jsonify({"ok": False, "error": "这一集还没有分镜，先拆分镜"}), 400
 
@@ -592,6 +604,13 @@ def register(app, ctx):
                 old_jid = sh.get("job_id")
                 old_job = _job(old_jid)
                 old_status = (old_job or {}).get("status")
+
+                # 正在排队/生成的镜头任何 mode 都跳过：连点两次一键生成
+                # 不能重复提交烧双倍算力，旧任务也不能变孤儿
+                if old_status in ("queued", "running"):
+                    skipped.append({"shot": sh.get("shot"), "reason": "任务进行中"})
+                    prev_jid = old_jid or prev_jid
+                    continue
 
                 # 按 mode 决定是否跳过
                 if mode == "missing":
@@ -617,8 +636,8 @@ def register(app, ctx):
                 for name in sh.get("characters") or []:
                     ch = char_lib.get(str(name).strip())
                     if ch and ch.get("image"):
-                        fn = _ensure_input(config, ch["image"])
-                        if fn not in images:
+                        fn = _ensure_input(config, ch["image"], warnings)
+                        if fn and fn not in images:
                             images.append(fn)
                     elif name and name not in warnings:
                         warnings.append(name)
@@ -627,7 +646,7 @@ def register(app, ctx):
                     job = _job(sc["asset_job"]) or {}
                     files = job.get("files") or []
                     if job.get("status") == "done" and files and isinstance(files[0], dict):
-                        fn = _ensure_input(config, files[0].get("filename") or files[0].get("path") or "")
+                        fn = _ensure_input(config, files[0].get("filename") or files[0].get("path") or "", warnings)
                         if fn and fn not in images:
                             images.append(fn)
 
@@ -811,6 +830,6 @@ def register(app, ctx):
             if not ch:
                 return jsonify({"ok": False, "error": "角色不存在"}), 404
             # 生成图在 output 里，LoadImage 只认 input：绑定时复制一份过去
-            ch["image"] = _ensure_input(config, img)
+            ch["image"] = _ensure_input(config, img) or img
             h3.save_characters(chars)
         return jsonify({"ok": True, "character": ch})
