@@ -22,7 +22,7 @@
   "4": {
     "class_type": "LoraLoader",
     "inputs": {
-      "lora_name": "minimax_h3_ref2v_turbo_8step_v1.0_768p_bf16.safetensors",
+      "lora_name": "minimax_h3_ref2v_turbo_fusion_8step_v1.0_lite_r32_pruned_comfyui.safetensors",
       "strength_model": 1.0,
       "strength_clip": 1.0,
       "model": [
@@ -79,7 +79,7 @@
     "class_type": "KSampler",
     "inputs": {
       "model": [
-        "4",
+        "14",
         0
       ],
       "positive": [
@@ -158,6 +158,17 @@
         "12",
         0
       ]
+    }
+  },
+  "14": {
+    "class_type": "MiniMaxH3SigmaShift",
+    "inputs": {
+      "model": [
+        "4",
+        0
+      ],
+      "shift_video": 12.0,
+      "shift_audio": 3.0
     }
   }
 }
