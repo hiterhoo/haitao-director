@@ -1,6 +1,6 @@
 # 平台自更新：页面上传更新包（.tar.gz）→ 备份旧代码 → 覆盖新代码（data/ 不动）
 # → 自动重启 → 健康检查失败由 update_restart.sh 自动回滚。
-# 更新口令在 data/update_token.txt（首次启动自动生成，也可用环境变量 UPDATE_TOKEN 覆盖）。
+# 口令文件 data/update_token.txt（首次启动自动生成，环境变量 UPDATE_TOKEN 可覆盖）：仅供可选的访问鉴权用，更新不再需要口令。
 # 更新包格式：tar.gz，里面是 visual-platform/ 目录（或直接放文件），必须含 app.py 和 config.py。
 import hashlib
 import hmac
@@ -299,9 +299,6 @@ def register(app, ctx):
 
     @app.route("/api/update", methods=["POST"])
     def api_update():
-        token = (request.form.get("token") or request.headers.get("X-Update-Token") or "").strip()
-        if not token or not hmac.compare_digest(token, get_token(base)):
-            return jsonify({"error": "更新口令不对"}), 401
         upload = request.files.get("package")
         if upload is None or not upload.filename:
             return jsonify({"error": "没收到更新包文件"}), 400
@@ -332,9 +329,6 @@ def register(app, ctx):
 
     @app.route("/api/update/remote", methods=["POST"])
     def api_update_remote():
-        token = (request.form.get("token") or request.headers.get("X-Update-Token") or "").strip()
-        if not token or not hmac.compare_digest(token, get_token(base)):
-            return jsonify({"error": "更新口令不对"}), 401
         info = check_remote(config)
         if not info.get("ok"):
             return jsonify({"error": info.get("error") or "检查更新失败"}), 400

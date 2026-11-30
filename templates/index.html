@@ -982,19 +982,10 @@ async function clickVersion(){
   if (!d.ok) { alert(d.error || '检查更新失败'); return; }
   if (!d.has_update) { alert('已经是最新版 v' + d.current); return; }
   if (!confirm('有新版 v' + d.latest + '（当前 v' + d.current + '）' + (d.notes ? '\n' + d.notes : '') + '\n\n确定更新？会自动备份旧版并重启，正在生成的任务会中断后重排。建议队列空闲时更新。')) return;
-  let token = '';
-  try { token = localStorage.getItem('h3updtoken') || ''; } catch(e) {}
-  if (!token) {
-    token = prompt('输入更新口令（实例 data/update_token.txt 里，首次启动自动生成）') || '';
-    token = token.trim();
-    if (!token) return;
-    try { localStorage.setItem('h3updtoken', token); } catch(e) {}
-  }
   const oldVer = window.__ver || d.current || '';
   if (vb) vb.textContent = '更新中…';
-  const fd = new FormData(); fd.append('token', token);
   let u;
-  try { const r = await fetch('/api/update/remote', {method:'POST', body: fd}); u = await r.json(); }
+  try { const r = await fetch('/api/update/remote', {method:'POST'}); u = await r.json(); }
   catch(e) { if (vb) vb.textContent = oldText; alert('更新失败：' + e.message); return; }
   if (!u.ok) { if (vb) vb.textContent = oldText; alert(u.error || '更新失败'); return; }
   waitNewVersion(oldVer);

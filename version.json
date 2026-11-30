@@ -1,1 +1,1 @@
-{"version": "1.0.9", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.9/visual-platform-v1.0.9.tar.gz", "sha256": "84fc6a444f4d98df6f7144d66fa4c65f464caa32f1be9eb82dfc13161b8c0e3f", "notes": "API配置新增获取模型：填好地址和Key点一下拉模型列表选"}
+{"version": "1.0.10", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.10/visual-platform-v1.0.10.tar.gz", "sha256": "a4cc5e6517ca88c4e62d3ace7537d4cbd9f2b26822434a6d5a078a294f32a2ad", "notes": "更新不再需要口令：点版本号确认即可更新"}
