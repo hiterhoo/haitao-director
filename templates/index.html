@@ -193,6 +193,22 @@ button.opt-btn { box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0
 input[type="range"]::-webkit-slider-thumb { background: linear-gradient(180deg, #ffffff, #eef1f5); box-shadow: 0 2px 8px rgba(0,0,0,.22), inset 0 1px 0 #fff, 0 0 0 .5px rgba(0,0,0,.06); }
 input[type="file"]::file-selector-button { background: var(--glass-strong); border: 1px solid var(--glass-border); box-shadow: var(--glass-in); }
 .bar { background: var(--glass-strong); box-shadow: inset 0 1px 2px rgba(0,0,0,.12); }
+
+/* 液态玻璃背景缓慢流动 */
+body::before { inset: -12%; animation: lg-drift 90s ease-in-out infinite alternate; will-change: transform; }
+body::after { content: ""; position: fixed; inset: -12%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(45% 38% at 70% 20%, rgba(255,180,60,.14), transparent 62%),
+    radial-gradient(50% 42% at 25% 75%, rgba(90,200,250,.16), transparent 62%),
+    radial-gradient(40% 34% at 55% 55%, rgba(255,110,180,.10), transparent 62%);
+  animation: lg-drift2 120s ease-in-out infinite alternate; will-change: transform; }
+body.dark::after { background:
+    radial-gradient(45% 38% at 70% 20%, rgba(255,150,40,.18), transparent 62%),
+    radial-gradient(50% 42% at 25% 75%, rgba(40,160,255,.22), transparent 62%),
+    radial-gradient(40% 34% at 55% 55%, rgba(255,80,160,.14), transparent 62%); }
+@keyframes lg-drift { from { transform: translate(-2.5%, -1.5%) scale(1.06); } to { transform: translate(2.5%, 2%) scale(1.14); } }
+@keyframes lg-drift2 { from { transform: translate(2%, 1.5%) scale(1.12); } to { transform: translate(-2%, -2%) scale(1.05); } }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none; } }
 </style>
 </head>
 <body>
