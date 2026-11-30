@@ -146,6 +146,13 @@ button:disabled:hover, button:disabled:active { transform: none; }
 #toast { position: fixed; top: 18px; left: 50%; transform: translate(-50%, -16px); z-index: 300; max-width: min(92vw, 520px); padding: 11px 20px; border-radius: 999px; background: rgba(28,28,30,.88); color: #fff; font-size: 14px; text-align: center; box-shadow: 0 8px 28px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); white-space: pre-line; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.err { background: rgba(180,30,30,.92); }
+
+.prompt-grid { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: start; }
+@media (min-width: 900px) { .prompt-grid { grid-template-columns: 2fr 1fr; } }
+.opt-desc { background: var(--card2, rgba(127,127,127,.08)); border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 12px; padding: 10px 13px; font-size: 12.5px; line-height: 1.65; color: var(--muted, #888); }
+.opt-desc b { color: var(--text, inherit); font-size: 12.5px; }
+.opt-desc ul { margin: 4px 0 0; padding-left: 16px; }
+.opt-desc li { margin: 1px 0; }
 </style>
 </head>
 <body>
@@ -185,8 +192,13 @@ button:disabled:hover, button:disabled:active { transform: none; }
       <span id="img-denoise-val">0.75</span>
       <p class="note">0 = 几乎不动原图，1 = 完全重画。0.75 中等改动（保留构图、姿势、颜色）；0.92 接近重画（适合拿定妆图当参考、按新提示词画新场景）。只在图生图时生效。</p>
     </div>
-    <label>提示词 <button class="opt-btn" onclick="optimizePrompt('image', 'img-prompt', this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>优化提示词</button></label>
-    <textarea id="img-prompt" rows="2"></textarea>
+    <div class="prompt-grid">
+      <div>
+        <label>提示词 <button class="opt-btn" onclick="optimizePrompt('image', 'img-prompt', this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>优化提示词</button></label>
+        <textarea id="img-prompt" rows="6"></textarea>
+      </div>
+      <div class="opt-desc"><b>「优化提示词」会帮你：</b><ul><li>把粗略想法改写成专业中文生图提示词</li><li>补全主体、场景、风格、光影、构图</li><li>加上细节与画质描述</li></ul></div>
+    </div>
     <div class="grid">
       <div><label>比例</label><select id="img-ratio" onchange="syncImgRes()"><option>9:16</option><option>16:9</option><option>1:1</option><option>4:3</option><option>3:4</option></select></div>
       <div><label>分辨率</label><select id="img-res"></select></div>
@@ -224,6 +236,8 @@ button:disabled:hover, button:disabled:active { transform: none; }
       <input type="file" id="video-audio-file" accept="audio/*" multiple onchange="uploadFiles('audio', this, videoAudios, renderVideoFiles)">
       <div class="thumbs" id="video-audios"></div>
     </div>
+    <div class="prompt-grid">
+      <div>
     <label>提示词 / 描述 <button class="opt-btn" onclick="optimizePrompt('video', 'video-prompt', this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>优化提示词</button></label>
     <div style="display:flex;gap:8px;margin-bottom:6px;align-items:center">
       <select id="video-tpl" onchange="applyVideoTpl()" style="flex:1">
@@ -236,7 +250,10 @@ button:disabled:hover, button:disabled:active { transform: none; }
         <option value="action">动作戏：快速运动与冲击感</option>
       </select>
     </div>
-    <textarea id="video-prompt" rows="2"></textarea>
+    <textarea id="video-prompt" rows="6"></textarea>
+      </div>
+      <div class="opt-desc" id="video-opt-desc"></div>
+    </div>
     <div class="grid">
       <div><label>比例</label><select id="video-ratio"><option>9:16</option><option>16:9</option><option>1:1</option></select></div>
       <div><label>时长</label><select id="video-dur"><option>5秒</option><option>10秒</option><option>15秒</option></select></div>
@@ -258,8 +275,13 @@ button:disabled:hover, button:disabled:active { transform: none; }
     <div id="audio-design-box">
       <label>音色预设（固定音色，同预设每次声音一致）</label>
       <select id="audio-preset"><option>男声</option><option>女声</option><option>自定义</option></select>
-      <label>自定义音色描述（选「自定义」时生效；填了就以这里为准） <button class="opt-btn" onclick="optimizePrompt('audio', 'audio-vdesc', this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>优化提示词</button></label>
-      <input id="audio-vdesc" placeholder="例如：A warm middle-aged female voice speaking Mandarin Chinese, gentle tone">
+      <div class="prompt-grid">
+        <div>
+          <label>自定义音色描述（选「自定义」时生效；填了就以这里为准） <button class="opt-btn" onclick="optimizePrompt('audio', 'audio-vdesc', this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>优化提示词</button></label>
+          <textarea id="audio-vdesc" rows="4" placeholder="例如：A warm middle-aged female voice speaking Mandarin Chinese, gentle tone"></textarea>
+        </div>
+        <div class="opt-desc"><b>「优化提示词」会帮你：</b><ul><li>把中文音色描述改写成英文音色指令</li><li>写清性别、年龄感、音色质感</li><li>写清语速语气和语言（如 Mandarin Chinese）</li></ul></div>
+      </div>
     </div>
     <div id="audio-clone-box" hidden>
       <label>参考音频（克隆用，建议 3–10 秒清晰人声）</label>
@@ -390,6 +412,7 @@ function applyVideoTpl(){
   if (ta) ta.value = t.prompt;
 }
 function videoModeChange(){
+  updateVideoOptDesc();
   const m = $('video-mode').value;
   $('video-img-label').textContent = m === '图生视频' ? '首帧图（1 张）' : m === '首尾帧视频' ? '首帧 + 尾帧（2 张）' : '参考图（最多 9 张）';
   $('video-img-box').hidden = m === '文生视频';
@@ -678,6 +701,13 @@ function pickModel(){ const v = $('llm-model-list').value; if (v) $('llm-model')
 async function testLlm(){ $('llm-status').textContent = '测试中…'; const r = await fetch('/api/llm/test', {method:'POST'}); const d = await r.json(); $('llm-status').textContent = d.ok ? ('连接正常，模型回复：' + d.reply) : ('连接失败：' + (d.error || '')); }
 async function clearLlmKey(){ if (!confirm('确定清除已保存的 API Key？')) return; const r = await fetch('/api/llm/config', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({clear_key: true})}); const d = await r.json(); if (d.ok) { await loadLlmCfg(); $('llm-status').textContent = 'Key 已清除。'; } }
 // 优化提示词：调「API配置」里配的大模型，把粗略想法改写成专业提示词，写回原输入框
+const VIDEO_OPT_DESC = {
+  '文生视频': '<b>「优化提示词」会帮你（H3 官方格式）：</b><ul><li>画面描述：主体、动作、镜头运动</li><li>环境声与动作声</li><li>配乐（乐器/速度/节奏）</li><li>对白保留中文原样</li></ul>',
+  '图生视频': '<b>「优化提示词」会帮你（H3 官方格式）：</b><ul><li>首帧对齐行：锁定你的首帧图</li><li>画面描述：主体、动作、镜头运动</li><li>环境声、配乐</li><li>对白保留中文原样</li></ul>',
+  '首尾帧视频': '<b>「优化提示词」会帮你（H3 官方格式）：</b><ul><li>首尾帧对齐行：锁定首帧和尾帧图</li><li>画面描述：主体、动作、镜头运动</li><li>环境声、配乐</li><li>对白保留中文原样</li></ul>',
+  '参考生视频': '<b>「优化提示词」会帮你（H3 Ref2VA 六段）：</b><ul><li>定义每个参考素材的角色</li><li>写清每个素材保留多少（锁角色）</li><li>详细画面描述、环境声、配乐</li><li>对白保留中文原样</li></ul>'
+};
+function updateVideoOptDesc(){ const el = $('video-opt-desc'); if (el) el.innerHTML = VIDEO_OPT_DESC[$('video-mode').value] || VIDEO_OPT_DESC['参考生视频']; }
 async function optimizePrompt(kind, fieldId, btn){
   const field = $(fieldId);
   const text = (field.value || '').trim();
