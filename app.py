@@ -461,7 +461,10 @@ def apply_params(workflow, params):
             if preset:
                 instruct, preset_seed = preset
         emo = _EMO_EN.get(str(params.get("emotion") or ""))
-        if not instruct and emo:
+        emo_custom = str(params.get("emotion_custom") or "").strip()
+        if str(params.get("emotion") or "") == "自定义" and emo_custom:
+            instruct = (instruct + ", " + emo_custom) if instruct else ("A voice speaking Mandarin Chinese, " + emo_custom)
+        elif not instruct and emo:
             instruct = "A voice speaking Mandarin Chinese, %s tone" % emo
         elif instruct and emo and params.get("emotion") != "平静":
             _art = "an" if emo[:1].lower() in "aeiou" else "a"
@@ -1142,6 +1145,7 @@ def audio():
         "voice_desc": p.get("voice_desc", ""),
         "text": p.get("text", ""),
         "emotion": p.get("emotion", "平静"),
+        "emotion_custom": p.get("emotion_custom", ""),
         "seed": p.get("seed", "随机"),
         "ref_audio": p.get("ref_audio"),
         "ref_text": p.get("ref_text", ""),

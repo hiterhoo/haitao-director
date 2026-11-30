@@ -1,1 +1,1 @@
-{"version": "1.0.15", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.15/visual-platform-v1.0.15.tar.gz", "sha256": "47d6af5789561c45e99e0c10c3b98a9078fc7a9769651d575dfeaed8bcd8e924", "notes": "音频情绪选项从 4 个加到 14 个"}
+{"version": "1.0.16", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.16/visual-platform-v1.0.16.tar.gz", "sha256": "d35cfb39ca10c08e6b57f40115de5cecd1ee0a40aa9865df11b409c17d4030f8", "notes": "音频情绪加「自定义」，用户自己写情绪提示词"}

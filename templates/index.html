@@ -289,7 +289,8 @@ button:disabled:hover, button:disabled:active { transform: none; }
     <label>台词 / 文本</label>
     <textarea id="audio-text" rows="2"></textarea>
     <div class="grid">
-      <div><label>情绪</label><select id="audio-emo"><option selected>平静</option><option>开心</option><option>兴奋</option><option>温柔</option><option>严肃</option><option>紧张</option><option>愤怒</option><option>悲伤</option><option>害怕</option><option>惊讶</option><option>低语</option><option>哭腔</option><option>疲惫</option><option>讽刺</option></select></div>
+      <div><label>情绪</label><select id="audio-emo" onchange="emoChange()"><option selected>平静</option><option>开心</option><option>兴奋</option><option>温柔</option><option>严肃</option><option>紧张</option><option>愤怒</option><option>悲伤</option><option>害怕</option><option>惊讶</option><option>低语</option><option>哭腔</option><option>疲惫</option><option>讽刺</option><option>自定义</option></select></div>
+      <div id="audio-emo-custom-box" hidden style="grid-column:1/-1"><label>自定义情绪（选「自定义」时生效，中英文都行）</label><input id="audio-emo-custom" placeholder="例如：哽咽着说 / speaking in a sobbing tone"></div>
       <div><label>种子</label><input id="audio-seed" placeholder="随机"></div>
     </div>
     <p class="note">设计音色：用文字描述生成音色，男声/女声预设带固定种子，同一预设每次都是同一个声音；种子填数字可锁定自定义音色。克隆音色：上传一段参考人声+对应原话，照着这个声音念新台词。</p>
@@ -474,7 +475,8 @@ function videoParams(){
 function audioModeChange(){ const m = $('audio-vmode').value; $('audio-design-box').hidden = m !== '设计音色'; $('audio-clone-box').hidden = m !== '克隆音色'; }
 function renderAudioRef(){ $('audio-ref-files').innerHTML = thumbHtml(audioRefFiles, 'removeAudioRef'); }
 function removeAudioRef(i){ audioRefFiles.splice(i,1); renderAudioRef(); }
-function audioParams(){ return {voice_mode:$('audio-vmode').value, preset:$('audio-preset').value, voice_desc:$('audio-vdesc').value, text:$('audio-text').value, emotion:$('audio-emo').value, seed:$('audio-seed').value, ref_audio: audioRefFiles.length ? audioRefFiles[0].filename : null, ref_text:$('audio-ref-text').value}; }
+function emoChange(){ $('audio-emo-custom-box').hidden = $('audio-emo').value !== '自定义'; }
+function audioParams(){ return {voice_mode:$('audio-vmode').value, preset:$('audio-preset').value, voice_desc:$('audio-vdesc').value, text:$('audio-text').value, emotion:$('audio-emo').value, emotion_custom:$('audio-emo-custom').value, seed:$('audio-seed').value, ref_audio: audioRefFiles.length ? audioRefFiles[0].filename : null, ref_text:$('audio-ref-text').value}; }
 function submitAudio(){ if ($('audio-vmode').value === '克隆音色' && !audioRefFiles.length) { alert('克隆音色要先上传参考音频'); return; } submitJob('/api/audio', audioParams()); }
 function coverOf(files, v){
   const base = v.filename.replace(/\.mp4$/i, '');
@@ -1030,7 +1032,7 @@ async function clickVersion(){
   if (!u.ok) { if (vb) vb.textContent = oldText; alert(u.error || '更新失败'); return; }
   waitNewVersion(oldVer);
 }
-function __safe(f){try{f()}catch(e){console.error(e);document.title="INIT-ERR:"+e.message}} __safe(applyTheme); setInterval(applyTheme, 60000); __safe(loadLlmCfg); __safe(loadScriptList); __safe(restoreParams); __safe(syncImgRes); __safe(videoModeChange); __safe(audioModeChange); __safe(imgModeChange); __safe(loadHealth); __safe(loadGpu); __safe(loadJobs); setInterval(loadJobs, 2000); setInterval(loadHealth, 10000); setInterval(loadGpu, 5000);
+function __safe(f){try{f()}catch(e){console.error(e);document.title="INIT-ERR:"+e.message}} __safe(applyTheme); setInterval(applyTheme, 60000); __safe(loadLlmCfg); __safe(loadScriptList); __safe(restoreParams); __safe(syncImgRes); __safe(videoModeChange); __safe(audioModeChange); __safe(emoChange); __safe(imgModeChange); __safe(loadHealth); __safe(loadGpu); __safe(loadJobs); setInterval(loadJobs, 2000); setInterval(loadHealth, 10000); setInterval(loadGpu, 5000);
 </script>
 </body>
 </html>
