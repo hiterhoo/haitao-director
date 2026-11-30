@@ -64,15 +64,15 @@ button.opt-btn:disabled { opacity: .55; cursor: default; transform: none; }
 .result img, .result video, .job img, .job video { width: auto; max-width: min(320px, 100%); max-height: 320px; height: auto; border-radius: 12px; margin-top: 8px; display: block; }
 .result video, .job video { object-fit: contain; background: #000; }
 /* 预览默认小窗，点「放大」切到大图（.big） */
-.result img.big, .result video.big, .job img.big, .job video.big, .asset img.big, .asset video.big { width: 100%; max-width: 100%; max-height: 85vh; }
+
 .mwrap { position: relative; display: inline-block; max-width: 100%; }
 .mwrap img, .mwrap video { width: auto; max-width: min(320px, 100%); max-height: 320px; height: auto; border-radius: 12px; display: block; background: #000; }
-.mwrap img.big, .mwrap video.big { width: 100%; max-width: 100%; max-height: 85vh; }
+
 /* 资产卡片里的预览铺满卡片宽度，随卡片自适应 */
 .asset .mwrap { display: block; width: 100%; }
 .asset .mwrap img, .asset .mwrap video { width: 100%; max-width: 100%; max-height: 420px; object-fit: contain; }
 /* 资产卡片里点「放大」：全屏灯箱查看（特异性要压过上面那条，不然点了没反应） */
-.asset .mwrap img.big, .asset .mwrap video.big { position: fixed; inset: 0; margin: auto; width: auto; max-width: 92vw; max-height: 92vh; z-index: 200; box-shadow: 0 0 0 100vmax rgba(0,0,0,.85); cursor: zoom-out; }
+
 .mzoom { margin-top: 5px; }
 .result audio, .job audio { width: 100%; margin-top: 8px; }
 .thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
@@ -140,7 +140,10 @@ a:hover { opacity: .75; }
 button:active, #theme-btn:active, #ver-bl:active { transform: scale(.97); }
 button:disabled:hover, button:disabled:active { transform: none; }
 
-#lightbox-close { position: fixed; top: 18px; right: 18px; z-index: 201; width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(30,30,30,.75); color: #fff; font-size: 17px; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.4); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+#lightbox { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.88); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+#lightbox[hidden] { display: none; }
+#lightbox img, #lightbox video { max-width: 94vw; max-height: 94vh; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+#lightbox-close { position: absolute; top: 18px; right: 18px; z-index: 301; width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(30,30,30,.75); color: #fff; font-size: 17px; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.4); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 #lightbox-close:hover { background: rgba(60,60,60,.9); transform: scale(1.06); }
 
 #toast { position: fixed; top: 18px; left: 50%; transform: translate(-50%, -16px); z-index: 300; max-width: min(92vw, 520px); padding: 11px 20px; border-radius: 999px; background: rgba(28,28,30,.88); color: #fff; font-size: 14px; text-align: center; box-shadow: 0 8px 28px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); white-space: pre-line; }
@@ -426,7 +429,7 @@ body.dark::after { background:
 
 </main>
 <div id="bl-bar"><button id="theme-btn" onclick="cycleTheme()" title="点击切换：自动 → 白天 → 夜晚"><svg class="ic" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg><span id="theme-label">自动</span></button><span id="ver-bl" title="点击检查更新" onclick="clickVersion()">v?</span></div>
-<button id="lightbox-close" hidden onclick="closeLightbox()" title="关闭">✕</button>
+<div id="lightbox" hidden onclick="if(event.target===this||event.target.id==='lightbox-img')closeLightbox()"><img id="lightbox-img" hidden><video id="lightbox-video" controls hidden></video><button id="lightbox-close" onclick="closeLightbox()" title="关闭">✕</button></div>
 <div id="toast"></div>
 <script>
 const $ = id => document.getElementById(id);
@@ -535,18 +538,19 @@ function coverOf(files, v){
   const c = (files || []).find(x => x.filename === base + '_cover.jpg');
   return c ? c.url : '';
 }
-let _lbBtn = null;
 function toggleBig(btn){
   const m = btn.parentElement.querySelector('img, video');
   if (!m) return;
-  const big = m.classList.toggle('big');
-  btn.textContent = big ? '缩小' : '放大';
-  m.onclick = big ? () => toggleBig(btn) : null;  // 放大后点图本身也能关
-  const cb = $('lightbox-close');
-  if (cb) { const inAsset = !!m.closest('.asset'); cb.hidden = !(big && inAsset); }
-  _lbBtn = big ? btn : null;
+  const lb = $('lightbox'), li = $('lightbox-img'), lv = $('lightbox-video');
+  if (m.tagName === 'VIDEO') { li.hidden = true; lv.hidden = false; lv.src = m.currentSrc || m.src; lv.play().catch(() => {}); }
+  else { lv.hidden = true; lv.pause(); lv.removeAttribute('src'); li.hidden = false; li.src = m.currentSrc || m.src; }
+  lb.hidden = false;
 }
-function closeLightbox(){ if (_lbBtn) toggleBig(_lbBtn); }
+function closeLightbox(){
+  const lb = $('lightbox'); if (!lb || lb.hidden) return;
+  const lv = $('lightbox-video'); lv.pause(); lv.removeAttribute('src'); lv.load();
+  lb.hidden = true;
+}
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
 function fileHtml(f, files){
   if (f.kind === 'image') return '<span class="mwrap"><img src="'+esc(f.url)+'" alt="'+esc(f.filename)+'"><button class="small mzoom" onclick="toggleBig(this)">放大</button></span>';
