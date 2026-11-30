@@ -142,6 +142,10 @@ button:disabled:hover, button:disabled:active { transform: none; }
 
 #lightbox-close { position: fixed; top: 18px; right: 18px; z-index: 201; width: 38px; height: 38px; border-radius: 50%; border: none; background: rgba(30,30,30,.75); color: #fff; font-size: 17px; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.4); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 #lightbox-close:hover { background: rgba(60,60,60,.9); transform: scale(1.06); }
+
+#toast { position: fixed; top: 18px; left: 50%; transform: translate(-50%, -16px); z-index: 300; max-width: min(92vw, 520px); padding: 11px 20px; border-radius: 999px; background: rgba(28,28,30,.88); color: #fff; font-size: 14px; text-align: center; box-shadow: 0 8px 28px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); white-space: pre-line; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast.err { background: rgba(180,30,30,.92); }
 </style>
 </head>
 <body>
@@ -351,6 +355,7 @@ button:disabled:hover, button:disabled:active { transform: none; }
 </main>
 <div id="bl-bar"><button id="theme-btn" onclick="cycleTheme()" title="点击切换：自动 → 白天 → 夜晚"><svg class="ic" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg><span id="theme-label">自动</span></button><span id="ver-bl" title="点击检查更新" onclick="clickVersion()">v?</span></div>
 <button id="lightbox-close" hidden onclick="closeLightbox()" title="关闭">✕</button>
+<div id="toast"></div>
 <script>
 const $ = id => document.getElementById(id);
 const IC = {retry:'<svg class="ic" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.7 9.7 0 0 0-6.7 2.7L3 8"/><path d="M3 3v5h5"/></svg>', copy:'<svg class="ic" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>', pen:'<svg class="ic" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>', trash:'<svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>', skip:'<svg class="ic" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8z"/><path d="M19 5v14"/></svg>', image:'<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>', video:'<svg class="ic" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>', audio:'<svg class="ic" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>', download:'<svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>'};
@@ -477,6 +482,14 @@ function fileHtml(f, files){
   return '<a href="'+esc(f.url)+'">'+esc(f.filename)+'</a>';
 }
 let _submitting = false;
+let _toastTimer = null;
+function showToast(msg, isErr){
+  const t = $('toast'); if (!t) return;
+  t.textContent = msg;
+  t.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { t.className = ''; }, isErr ? 4500 : 2600);
+}
 async function submitJob(url, params){ saveParams();
   if (_submitting) return;
   _submitting = true;
@@ -484,8 +497,9 @@ async function submitJob(url, params){ saveParams();
   try {
     const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(params)});
     const d = await r.json().catch(() => ({}));
-    if (!r.ok || d.error) alert('提交失败：' + (d.error || ('HTTP ' + r.status)));
-  } catch (e) { alert('提交失败：' + e.message); }
+    if (!r.ok || d.error) showToast('提交失败：' + (d.error || ('HTTP ' + r.status)), true);
+    else showToast('✓ 提交成功，已加入生成队列');
+  } catch (e) { showToast('提交失败：' + e.message, true); }
   btns.forEach(b => b.disabled = false);
   _submitting = false;
   loadJobs();
@@ -507,7 +521,7 @@ function toggleJobFiles(id, btn){
   if (expandedJobs.has(id)) { expandedJobs.delete(id); if (box) box.hidden = true; btn.textContent = '展开结果'; }
   else { expandedJobs.add(id); if (box) box.hidden = false; btn.textContent = '收起结果'; }
 }
-async function retryJob(id){ const r = await fetch('/api/jobs/' + id + '/retry', {method:'POST'}); const d = await r.json().catch(() => ({})); if (!d.ok) alert(d.error || '重试失败'); loadJobs(); }
+async function retryJob(id){ const r = await fetch('/api/jobs/' + id + '/retry', {method:'POST'}); const d = await r.json().catch(() => ({})); if (!d.ok) showToast('重试失败：' + (d.error || ''), true); else showToast('✓ 已重新入队'); loadJobs(); }
 async function repeatJob(id){ const j = lastJobsData[id]; if (!j) return; const url = j.kind === 'video' ? '/api/video' : j.kind === 'audio' ? '/api/audio' : '/api/image'; const p = Object.assign({}, j.params || {}); delete p.seed; await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(p)}); loadJobs(); }
 async function renameJob(id){ const j = lastJobsData[id]; if (!j) return; const name = prompt('改名', (j.params && j.params.name) || ''); if (name === null) return; await fetch('/api/jobs/' + id, {method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name:name})}); loadJobs(); }
 async function deleteJob(id){ if (!confirm('确定删除该任务及磁盘文件吗？')) return; const r = await fetch('/api/jobs/' + id, {method:'DELETE'}); const d = await r.json().catch(() => ({})); if (!d.ok) alert(d.error || '删除失败'); loadJobs(); }
@@ -880,12 +894,12 @@ async function queueStoryboard(i){
     if (d.skipped && d.skipped.length) msg += '（跳过 ' + d.skipped.length + ' 条）';
     if (d.chain) msg += '，已启用镜头续接';
     if (d.warnings && d.warnings.length) msg += '\n注意：这些角色没找到定妆图（名字对不上或没绑定）：' + d.warnings.join('、');
-    alert(msg);
+    showToast('✓ ' + msg, !!(d.warnings && d.warnings.length));
     const r2 = await fetch('/api/script/' + curScript.id);
     const d2 = await r2.json();
     if (d2.ok) { curScript = d2.script; renderScript(); }
     loadJobs();
-  } else alert(d.error || '入队失败');
+  } else showToast('入队失败：' + (d.error || ''), true);
 }
 function collectScriptEdits(){
   if (!curScript) return;
@@ -932,8 +946,8 @@ async function genAsset(type, i){
   if (!item || !item.name) { alert('先填名字'); return; }
   const r = await fetch('/api/script/asset', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({script_id: curScript.id, type: type, name: item.name})});
   const d = await r.json();
-  if (d.ok) { item.asset_job = d.job_id; if (d.character_id) item.character_id = d.character_id; alert('已入队生成' + (type === 'character' ? '定妆图（角色库条目已同步）' : '场景图')); renderScript(); loadJobs(); }
-  else alert(d.error || '生成失败');
+  if (d.ok) { item.asset_job = d.job_id; if (d.character_id) item.character_id = d.character_id; showToast('✓ 已入队生成' + (type === 'character' ? '定妆图（角色库条目已同步）' : '场景图')); renderScript(); loadJobs(); }
+  else showToast('生成失败：' + (d.error || ''), true);
 }
 async function bindCharImage(cid, filename){
   const r = await fetch('/api/characters/' + cid + '/image', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({image: filename})});
