@@ -147,8 +147,10 @@ button:disabled:hover, button:disabled:active { transform: none; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast.err { background: rgba(180,30,30,.92); }
 
-.prompt-grid { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: start; }
+.prompt-grid { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: stretch; }
 @media (min-width: 900px) { .prompt-grid { grid-template-columns: 2fr 1fr; } }
+.prompt-grid textarea { height: 100%; min-height: 118px; box-sizing: border-box; resize: vertical; }
+.prompt-grid .opt-desc { height: 100%; box-sizing: border-box; }
 .opt-desc { background: var(--card2, rgba(127,127,127,.08)); border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 12px; padding: 10px 13px; font-size: 12.5px; line-height: 1.65; color: var(--muted, #888); }
 .opt-desc b { color: var(--text, inherit); font-size: 12.5px; }
 .opt-desc ul { margin: 4px 0 0; padding-left: 16px; }
@@ -192,11 +194,9 @@ button:disabled:hover, button:disabled:active { transform: none; }
       <span id="img-denoise-val">0.75</span>
       <p class="note">0 = 几乎不动原图，1 = 完全重画。0.75 中等改动（保留构图、姿势、颜色）；0.92 接近重画（适合拿定妆图当参考、按新提示词画新场景）。只在图生图时生效。</p>
     </div>
+    <label>提示词 <button class="opt-btn" onclick="optimizePrompt('image', 'img-prompt', this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>优化提示词</button></label>
     <div class="prompt-grid">
-      <div>
-        <label>提示词 <button class="opt-btn" onclick="optimizePrompt('image', 'img-prompt', this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>优化提示词</button></label>
-        <textarea id="img-prompt" rows="6"></textarea>
-      </div>
+      <textarea id="img-prompt" rows="6"></textarea>
       <div class="opt-desc"><b>「优化提示词」会帮你：</b><ul><li>把粗略想法改写成专业中文生图提示词</li><li>补全主体、场景、风格、光影、构图</li><li>加上细节与画质描述</li></ul></div>
     </div>
     <div class="grid">
@@ -236,8 +236,6 @@ button:disabled:hover, button:disabled:active { transform: none; }
       <input type="file" id="video-audio-file" accept="audio/*" multiple onchange="uploadFiles('audio', this, videoAudios, renderVideoFiles)">
       <div class="thumbs" id="video-audios"></div>
     </div>
-    <div class="prompt-grid">
-      <div>
     <label>提示词 / 描述 <button class="opt-btn" onclick="optimizePrompt('video', 'video-prompt', this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>优化提示词</button></label>
     <div style="display:flex;gap:8px;margin-bottom:6px;align-items:center">
       <select id="video-tpl" onchange="applyVideoTpl()" style="flex:1">
@@ -250,8 +248,8 @@ button:disabled:hover, button:disabled:active { transform: none; }
         <option value="action">动作戏：快速运动与冲击感</option>
       </select>
     </div>
-    <textarea id="video-prompt" rows="6"></textarea>
-      </div>
+    <div class="prompt-grid">
+      <textarea id="video-prompt" rows="6"></textarea>
       <div class="opt-desc" id="video-opt-desc"></div>
     </div>
     <div class="grid">
@@ -275,11 +273,9 @@ button:disabled:hover, button:disabled:active { transform: none; }
     <div id="audio-design-box">
       <label>音色预设（固定音色，同预设每次声音一致）</label>
       <select id="audio-preset"><option>男声</option><option>女声</option><option>自定义</option></select>
+      <label>自定义音色描述（选「自定义」时生效；填了就以这里为准） <button class="opt-btn" onclick="optimizePrompt('audio', 'audio-vdesc', this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>优化提示词</button></label>
       <div class="prompt-grid">
-        <div>
-          <label>自定义音色描述（选「自定义」时生效；填了就以这里为准） <button class="opt-btn" onclick="optimizePrompt('audio', 'audio-vdesc', this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>优化提示词</button></label>
-          <textarea id="audio-vdesc" rows="4" placeholder="例如：A warm middle-aged female voice speaking Mandarin Chinese, gentle tone"></textarea>
-        </div>
+        <textarea id="audio-vdesc" rows="4" placeholder="例如：A warm middle-aged female voice speaking Mandarin Chinese, gentle tone"></textarea>
         <div class="opt-desc"><b>「优化提示词」会帮你：</b><ul><li>把中文音色描述改写成英文音色指令</li><li>写清性别、年龄感、音色质感</li><li>写清语速语气和语言（如 Mandarin Chinese）</li></ul></div>
       </div>
     </div>
