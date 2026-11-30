@@ -1111,7 +1111,23 @@ def jobs():
 @app.route("/api/assets")
 def assets():
     """资产管理：扫 ComfyUI output 目录，和 ComfyUI 同步。
-    返回按时间倒序的文件列表，含类型、大小、预览链接。"""
+    返回按时间倒序的文件列表，含类型、大小、预览链接；
+    文件是平台任务生成的，再带上该任务的生成耗时 elapsed（秒）。"""
+    # 文件相对路径/文件名 -> 生成耗时（秒）：从任务记录里对
+    elapsed_by_file = {}
+    with JOBS_LOCK:
+        _jobs = list(JOBS.values())
+    for _j in _jobs:
+        _fin = _j.get("finished")
+        _beg = _j.get("started") or _j.get("created")
+        if not _fin or not _beg:
+            continue
+        _el = round(_fin - _beg)
+        for _f in _j.get("files") or []:
+            if _f.get("path"):
+                elapsed_by_file[_f["path"]] = _el
+            if _f.get("filename"):
+                elapsed_by_file.setdefault(_f["filename"], _el)
     base = os.path.realpath(config.COMFYUI_OUTPUT_DIR)
     items = []
     for root, _dirs, files in os.walk(base):
@@ -1122,12 +1138,16 @@ def assets():
             path = os.path.join(root, name)
             rel = os.path.relpath(path, base)
             try:
-                items.append({
+                _item = {
                     "path": rel, "filename": name, "kind": kind,
                     "size": os.path.getsize(path),
                     "mtime": os.path.getmtime(path),
                     "url": "/api/file/%s" % rel,
-                })
+                }
+                _el = elapsed_by_file.get(rel, elapsed_by_file.get(name))
+                if _el is not None:
+                    _item["elapsed"] = _el
+                items.append(_item)
             except OSError:
                 continue  # 文件正被删除/写入时跳过，别让整个列表 500
     items.sort(key=lambda x: x["mtime"], reverse=True)

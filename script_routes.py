@@ -104,10 +104,11 @@ def _mask(key):
     return "••••" + key[-4:] if len(key) > 4 else "••••"
 
 
-def _chat(cfg, system, user, timeout=180):
-    """调一次 OpenAI 兼容 chat/completions，返回回复文本。失败抛 RuntimeError。"""
+def _chat(cfg, system, user, timeout=180, want_json=True):
+    """调一次 OpenAI 兼容 chat/completions，返回回复文本。失败抛 RuntimeError。
+    want_json=False 时不要 JSON 模式（提示词优化这类纯文本输出用）。"""
     if not cfg["base_url"] or not cfg["api_key"] or not cfg["model"]:
-        raise RuntimeError("LLM 接口未配置完整：请先在剧本页签填 API 地址、Key 和模型名")
+        raise RuntimeError("LLM 接口未配置完整：请先在「API配置」页签填 API 地址、Key 和模型名")
     url = cfg["base_url"] + "/chat/completions"
     base = {
         "model": cfg["model"],
@@ -116,7 +117,8 @@ def _chat(cfg, system, user, timeout=180):
         "max_tokens": 8192,  # 分镜一集输出很长，不设上限容易被 provider 默认值截断
     }
     last_err = None
-    for body in (dict(base, response_format={"type": "json_object"}), base):
+    bodies = (dict(base, response_format={"type": "json_object"}), base) if want_json else (base,)
+    for body in bodies:
         req = urllib.request.Request(
             url,
             data=json.dumps(body).encode("utf-8"),
@@ -423,6 +425,33 @@ def register(app, ctx):
             return jsonify({"ok": True, "reply": reply.strip()[:50]})
         except Exception as e:
             return jsonify({"ok": False, "error": str(e)}), 400
+
+    # ---------- 提示词优化（生图 / 视频 / 音频共用） ----------
+    OPT_SYSTEMS = {
+        "image": ("你是 AI 生图（Qwen-Image）提示词专家。把用户的粗略想法改写成一条详细、高质量的中文生图提示词，"
+                  "包含主体、场景、构图、光影、色彩、风格与细节。只输出提示词本身，不要解释、不要引号、不要分点。"),
+        "video": ("你是 MiniMax H3 视频生成提示词专家。把用户的粗略想法改写成一条详细的英文视频提示词"
+                  "（H3 对英文理解最好；如果有台词，台词保留中文原样），包含主体与动作、场景、镜头运动、"
+                  "光影氛围与声音氛围。只输出提示词本身，不要解释、不要分点。"),
+        "audio": ("你是 Qwen3-TTS 音色设计专家。把用户的中文音色描述改写成一条英文的 voice design 指令，"
+                  "包含性别、年龄感、音色质感、语速语气和语言（如 Mandarin Chinese）。只输出指令本身，不要解释。"),
+    }
+
+    @app.route("/api/llm/optimize", methods=["POST"])
+    def api_llm_optimize():
+        p = request.get_json(force=True, silent=True) or {}
+        kind = str(p.get("kind") or "image")
+        text = str(p.get("prompt") or "").strip()
+        if not text:
+            return jsonify({"ok": False, "error": "先写点内容再优化"}), 400
+        try:
+            out = _chat(_cfg(h3), OPT_SYSTEMS.get(kind, OPT_SYSTEMS["image"]), text, timeout=120, want_json=False)
+        except Exception as e:
+            return jsonify({"ok": False, "error": str(e)}), 400
+        out = str(out or "").strip().strip('"').strip("「」").strip()
+        if not out:
+            return jsonify({"ok": False, "error": "模型没返回内容，再试一次"}), 400
+        return jsonify({"ok": True, "prompt": out})
 
     # ---------- 剧本拆分 ----------
     @app.route("/api/script/split", methods=["POST"])
