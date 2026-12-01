@@ -1,1 +1,1 @@
-{"version": "1.0.21", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.21/visual-platform-v1.0.21.tar.gz", "sha256": "3b63545206d976da702e9fbf9871856738195ff8bb105a851168c8e5b9e07dd1", "notes": "图片/视频放大改为全屏灯箱居中显示"}
+{"version": "1.0.22", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.22/visual-platform-v1.0.22.tar.gz", "sha256": "c8b9009cbbe1d5ee7d133179a7329aeb610f53a941d7b08deb965acbf974cb98", "notes": "视频时长可选 1–15 秒任意值"}

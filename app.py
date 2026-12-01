@@ -250,6 +250,17 @@ def _find(nodes, *classes):
     return None, None
 
 
+def _h3_frames(secs):
+    """秒数 → H3 帧数：24fps，按 17k+5 网格取最近值，范围 22–362 帧（约 0.9–15.1 秒）。"""
+    try:
+        secs = float(secs)
+    except (TypeError, ValueError):
+        secs = 5
+    n = round(secs * 24)
+    k = max(1, round((n - 5) / 17))
+    return min(362, 17 * k + 5)
+
+
 def apply_params(workflow, params):
     """把页面参数写进 workflow（ComfyUI API 格式，顶层即节点表）。
     1) 文本占位符 {{PROMPT}} / {{TEXT}} 替换；
@@ -359,7 +370,7 @@ def apply_params(workflow, params):
         fin = fl.setdefault("inputs", {})
         _dm = re.search(r"\d+", str(params.get("duration", "")))
         _secs = int(_dm.group(0)) if _dm else 5
-        fin["length"] = 362 if _secs >= 15 else (241 if _secs >= 10 else 124)
+        fin["length"] = _h3_frames(_secs)
         if size:
             fin["width"], fin["height"] = size
         first = params.get("first_image") or (images[0] if images else None)
@@ -381,11 +392,11 @@ def apply_params(workflow, params):
     # --- H3 参考生视频 ---
     elif h3 is not None:
         inputs = h3.setdefault("inputs", {})
-        # 时长：5 秒 124 帧，10 秒 241 帧，15 秒 362 帧（H3 的 17k+5 帧网格上限，
-        # 节点会自己向上对齐；从 "5秒"/"10秒"/"15秒" 里提数字）
+        # 时长：任意秒数按 H3 的 17k+5 帧网格换算（24fps，如 5 秒→124 帧≈5.17s，
+        # 8 秒→192 帧正好 8.0s，15 秒→362 帧≈15.08s 为上限）
         _dm = re.search(r"\d+", str(params.get("duration", "")))
         _secs = int(_dm.group(0)) if _dm else 5
-        inputs["length"] = 362 if _secs >= 15 else (241 if _secs >= 10 else 124)
+        inputs["length"] = _h3_frames(_secs)
         if size:
             inputs["width"], inputs["height"] = size
         if images:
