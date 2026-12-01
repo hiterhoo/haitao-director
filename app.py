@@ -441,8 +441,18 @@ def apply_params(workflow, params):
                 li_id = _new_node("LoadImage", {"image": images[0]})
             else:
                 li.setdefault("inputs", {})["image"] = images[0]
+            # 图生图的画布尺寸来自原图（VAEEncode 的 latent），页面选的比例/分辨率
+            # 只写在 EmptyLatentImage 上、图生图时用不上，所以先把原图缩放到
+            # 目标尺寸（等比缩放+居中裁剪，不拉伸变形）再编码，出图才是选的比例。
+            pix_src = [li_id, 0]
+            if size:
+                scale_id = _new_node("ImageScale", {
+                    "image": [li_id, 0], "upscale_method": "lanczos",
+                    "width": size[0], "height": size[1], "crop": "center",
+                })
+                pix_src = [scale_id, 0]
             enc_id = _new_node("VAEEncode", {
-                "pixels": [li_id, 0], "vae": [vae_id, 0],
+                "pixels": pix_src, "vae": [vae_id, 0],
             })
             ks_inputs = ks.setdefault("inputs", {})
             ks_inputs["latent_image"] = [enc_id, 0]
