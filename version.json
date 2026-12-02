@@ -1,1 +1,1 @@
-{"version": "1.0.28", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.28/visual-platform-v1.0.28.tar.gz", "sha256": "6c96a0733c9db9c26b07af86752772b1c1be8e3b0992480b5680e4689026365f", "notes": "音频NaN净化保险"}
+{"version": "1.0.29", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.29/visual-platform-v1.0.29.tar.gz", "sha256": "e0e9153b83d40b2782e0896604ac1175c04f88848ba2a968ab0dc791f435b946", "notes": "@引用按文件名校正编号，防重传错位"}

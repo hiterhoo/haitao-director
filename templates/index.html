@@ -220,6 +220,8 @@ body.dark::after { background:
 #ref-picker .rp-tag { font-weight: 600; color: var(--accent); flex: none; }
 #ref-picker .rp-name { color: var(--muted); word-break: break-all; }
 #ref-picker .rp-empty { padding: 10px; font-size: 12px; color: var(--muted); text-align: center; }
+
+.rp-badge { display: inline-block; font-size: 11px; font-weight: 600; color: var(--accent); background: rgba(0,113,227,.12); border-radius: 6px; padding: 1px 6px; margin: 2px 0; }
 </style>
 </head>
 <body>
@@ -320,7 +322,7 @@ body.dark::after { background:
       </div>
       <div class="opt-desc" id="video-opt-desc"></div>
     </div>
-    <p class="note">在提示词里打 <b>@</b> 可以引用已上传的参考文件（按上传顺序编号，如 &lt;Picture 1&gt;、&lt;Video 1&gt;、&lt;Audio 1&gt;），提交时按这个编号对应到后台的参考文件；删改上传文件后请重新 @ 一次。</p>
+    <p class="note">在提示词里打 <b>@</b> 可以引用已上传的参考文件（编号见缩略图角标，如 &lt;Picture 1&gt;）。通过 @ 插入的引用会记住对应文件，之后增删/重传文件导致顺序变化时，提交会自动按文件名校正编号；手动打的标签请自己对角标核对。</p>
     <div class="grid">
       <div><label>比例</label><select id="video-ratio"><option>9:16</option><option>16:9</option><option>1:1</option></select></div>
       <div><label>时长</label><select id="video-dur"><option>1秒</option><option>2秒</option><option>3秒</option><option>4秒</option><option selected>5秒</option><option>6秒</option><option>7秒</option><option>8秒</option><option>9秒</option><option>10秒</option><option>11秒</option><option>12秒</option><option>13秒</option><option>14秒</option><option>15秒</option></select></div>
@@ -516,7 +518,7 @@ async function uploadFiles(kind, input, list, render){
   }
   input.value = ''; render();
 }
-function thumbHtml(list, onRemove){
+function thumbHtml(list, onRemove, tagPrefix){
   return list.map((f, i) => {
     let mediaHtml = '';
     if (f.kind === 'image') {
@@ -526,14 +528,14 @@ function thumbHtml(list, onRemove){
     } else if (f.kind === 'audio') {
       mediaHtml = '<audio src="' + esc(f.url) + '" controls preload="metadata"></audio>';
     }
-    return '<div class="t">' + mediaHtml + '<span>' + esc(f.filename) + '</span><button onclick="' + onRemove + '(' + i + ')">×</button></div>';
+    return '<div class="t">' + mediaHtml + (tagPrefix ? '<span class="rp-badge">&lt;' + tagPrefix + ' ' + (i + 1) + '&gt;</span>' : '') + '<span>' + esc(f.filename) + '</span><button onclick="' + onRemove + '(' + i + ')">×</button></div>';
   }).join('');
 }
 function renderImgFiles(){ $('img-files').innerHTML = thumbHtml(imgFiles, 'removeImgFile'); }
 function renderVideoFiles(){
-  $('video-images').innerHTML = thumbHtml(videoImages, 'removeVideoImage');
-  $('video-videos').innerHTML = thumbHtml(videoVideos, 'removeVideoVideo');
-  $('video-audios').innerHTML = thumbHtml(videoAudios, 'removeVideoAudio');
+  $('video-images').innerHTML = thumbHtml(videoImages, 'removeVideoImage', 'Picture');
+  $('video-videos').innerHTML = thumbHtml(videoVideos, 'removeVideoVideo', 'Video');
+  $('video-audios').innerHTML = thumbHtml(videoAudios, 'removeVideoAudio', 'Audio');
 }
 function removeImgFile(i){ imgFiles.splice(i,1); renderImgFiles(); }
 function removeVideoImage(i){ videoImages.splice(i,1); renderVideoFiles(); }
@@ -543,7 +545,7 @@ function imgParams(){ const m = $('img-mode').value; return {mode:m, prompt:$('i
 function videoParams(){
   const m = $('video-mode').value;
   const imgs = videoImages.map(f=>f.filename);
-  return {mode:m, prompt:$('video-prompt').value, project:$('style-project').value, shot:$('style-shot').value, ratio:$('video-ratio').value, duration:$('video-dur').value, steps:$('video-steps').value, extra:extras('video-extra'),
+  return {mode:m, prompt:fixRefTags($('video-prompt').value), project:$('style-project').value, shot:$('style-shot').value, ratio:$('video-ratio').value, duration:$('video-dur').value, steps:$('video-steps').value, extra:extras('video-extra'),
     first_image: m==='文生视频' ? null : (imgs[0] || null), last_image: m==='首尾帧视频' ? (imgs[1] || null) : null,
     images: m==='文生视频' ? [] : m==='参考生视频' ? imgs : imgs.slice(0, m==='首尾帧视频'?2:1),
     videos: m==='参考生视频' ? videoVideos.map(f=>f.filename) : [],
@@ -794,6 +796,31 @@ function refList(){
   return out;
 }
 let _rpAt = -1;
+let refBind = {};
+try { refBind = JSON.parse(localStorage.getItem('h3refbind') || '{}'); } catch (e) {}
+function saveRefBind(){ try { localStorage.setItem('h3refbind', JSON.stringify(refBind)); } catch (e) {} }
+function fixRefTags(prompt){
+  const lists = {Picture: videoImages, Video: videoVideos, Audio: videoAudios};
+  const repl = [];
+  Object.keys(refBind).forEach(tag => {
+    const m = tag.match(/<(Picture|Video|Audio) \d+>/); if (!m) return;
+    const list = lists[m[1]] || [];
+    const idx = list.findIndex(f => f.filename === refBind[tag]);
+    if (idx >= 0) {
+      const nt = '<' + m[1] + ' ' + (idx + 1) + '>';
+      if (nt !== tag) repl.push([tag, nt]);
+    }
+  });
+  let out = prompt;
+  repl.forEach(([o, n], i) => { out = out.split(o).join('\u0001' + i + '\u0002'); });
+  repl.forEach(([o, n], i) => { out = out.split('\u0001' + i + '\u0002').join(n); });
+  return out;
+}
+function rebuildRefBind(){
+  refBind = {};
+  refList().forEach(r => { refBind[r.tag] = r.name; });
+  saveRefBind();
+}
 function showRefPicker(){
   const ta = $('video-prompt'), picker = $('ref-picker');
   const pos = ta.selectionStart;
@@ -805,11 +832,12 @@ function showRefPicker(){
   _rpAt = at;
   picker.innerHTML = refs.length ? refs.map(r => {
     const media = r.kind === 'image' ? '<img src="' + esc(r.url) + '">' : r.kind === 'video' ? '<video src="' + esc(r.url) + '" muted preload="metadata"></video>' : '';
-    return '<div class="rp-item" onmousedown="pickRef(\'' + r.tag + '\')">' + media + '<span class="rp-tag">' + esc(r.tag) + '</span><span class="rp-name">' + esc(r.name) + '</span></div>';
+    return '<div class="rp-item" onmousedown="pickRef(\'' + r.tag + '\', \'' + esc(r.name).replace(/'/g, '\\\'') + '\')">' + media + '<span class="rp-tag">' + esc(r.tag) + '</span><span class="rp-name">' + esc(r.name) + '</span></div>';
   }).join('') : '<div class="rp-empty">还没有上传参考文件，先在上面上传</div>';
   picker.hidden = false;
 }
-function pickRef(tag){
+function pickRef(tag, name){
+  if (name) { refBind[tag] = name; saveRefBind(); }
   const ta = $('video-prompt');
   if (_rpAt < 0) return;
   const pos = ta.selectionStart;
@@ -821,14 +849,14 @@ function pickRef(tag){
 }
 async function optimizePrompt(kind, fieldId, btn){
   const field = $(fieldId);
-  const text = (field.value || '').trim();
+  const text = (kind === 'video' ? fixRefTags(field.value || '') : (field.value || '')).trim();
   if (!text) { alert('先写点内容再优化'); return; }
   const old = btn.textContent;
   btn.disabled = true; btn.textContent = '优化中…';
   try {
     const r = await fetch('/api/llm/optimize', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({kind: kind, prompt: text, mode: kind === 'video' ? $('video-mode').value : '', refs: kind === 'video' ? refList().map(r => ({tag: r.tag, name: r.name})) : []})});
     const d = await r.json();
-    if (d.ok && d.prompt) { field.value = d.prompt; }
+    if (d.ok && d.prompt) { field.value = d.prompt; if (kind === 'video') rebuildRefBind(); }
     else alert(d.error || '优化失败');
   } catch(e) { alert('优化失败：' + e.message); }
   btn.disabled = false; btn.textContent = old;

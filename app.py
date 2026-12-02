@@ -346,6 +346,8 @@ def apply_params(workflow, params):
             # 20 步原生：把加速 LoRA（Fusion/Turbo）和 SigmaShift 从模型链上摘掉，
             # KSampler 直接吃 UNET 的输出；8 步保持工作流原样。
             if ks_in["steps"] >= 20:
+                # 原生 20 步用 res_multistep（与已验证的直提脚本配置一致；工作流默认 euler 是给 8 步 Turbo 的）
+                ks_in["sampler_name"] = "res_multistep"
                 for _ct in ("LoraLoader", "MiniMaxH3SigmaShift"):
                     _bid, _bnode = _find(nodes, _ct)
                     if _bnode is None:
@@ -460,9 +462,11 @@ def apply_params(workflow, params):
                 ref_audios["ref_audio_%d" % i] = [nid, 0]
             inputs["ref_audios"] = ref_audios
         # 提示词里 @ 的标签（<Picture N> 等）按上传顺序对应参考文件；对不上就提醒
+        _warned = set()
         for _tag, _cnt, _label in (("Picture", len(images), "参考图"), ("Video", len(videos), "参考视频"), ("Audio", len(audios), "参考音频")):
             for _m in re.finditer(r"<%s (\d+)>" % _tag, prompt_text):
-                if int(_m.group(1)) > _cnt:
+                if int(_m.group(1)) > _cnt and (_tag, _m.group(1)) not in _warned:
+                    _warned.add((_tag, _m.group(1)))
                     missing.append("提示词里 @ 了 <%s %s>，但只上传了 %d 个%s，这个引用对不上" % (_tag, _m.group(1), _cnt, _label))
 
     # --- Qwen-Image 图生图 ---
