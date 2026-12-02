@@ -522,6 +522,12 @@ def register(app, ctx):
         system = OPT_SYSTEMS.get(kind, OPT_SYSTEMS["image"])
         if kind == "video":
             system = VIDEO_SYSTEMS.get(str(p.get("mode") or ""), VIDEO_SYSTEMS["参考生视频"])
+            refs = p.get("refs") or []
+            if refs:
+                lines = "；".join("%s = %s" % (r.get("tag", ""), r.get("name", "")) for r in refs if isinstance(r, dict))
+                system += ("\n用户已上传参考素材，编号与文件对应如下：" + lines +
+                           "。用户原文中出现的 <Picture N>/<Video N>/<Audio N> 标签指的就是这些素材，"
+                           "改写时保留标签原样，并在 subject_definitions 与 retention_analysis 中逐个对应这些编号。")
         try:
             out = _chat(_cfg(h3), system, text, timeout=120, want_json=False)
         except Exception as e:

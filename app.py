@@ -430,6 +430,11 @@ def apply_params(workflow, params):
                 nid = _new_node("LoadAudio", {"audio": fname})
                 ref_audios["ref_audio_%d" % i] = [nid, 0]
             inputs["ref_audios"] = ref_audios
+        # 提示词里 @ 的标签（<Picture N> 等）按上传顺序对应参考文件；对不上就提醒
+        for _tag, _cnt, _label in (("Picture", len(images), "参考图"), ("Video", len(videos), "参考视频"), ("Audio", len(audios), "参考音频")):
+            for _m in re.finditer(r"<%s (\d+)>" % _tag, prompt_text):
+                if int(_m.group(1)) > _cnt:
+                    missing.append("提示词里 @ 了 <%s %s>，但只上传了 %d 个%s，这个引用对不上" % (_tag, _m.group(1), _cnt, _label))
 
     # --- Qwen-Image 图生图 ---
     elif images:

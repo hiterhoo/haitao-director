@@ -1,1 +1,1 @@
-{"version": "1.0.23", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.23/visual-platform-v1.0.23.tar.gz", "sha256": "7fd1849abd225b7161fbec81d1e1a3e30d461b09335b752d96869e372070f15a", "notes": "修复图生图不按所选比例出图"}
+{"version": "1.0.24", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.24/visual-platform-v1.0.24.tar.gz", "sha256": "629e59a8d313930f1337749fae6d7f525b23e7b082a9e0d5ef55185cb6e5b3f4", "notes": "提示词 @ 引用参考文件 + 参考视频官方规范提示"}
