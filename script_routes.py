@@ -522,6 +522,9 @@ def register(app, ctx):
         system = OPT_SYSTEMS.get(kind, OPT_SYSTEMS["image"])
         if kind == "video":
             system = VIDEO_SYSTEMS.get(str(p.get("mode") or ""), VIDEO_SYSTEMS["参考生视频"])
+            system += ("\n铁律：主体的物种和形态（猫/狗/人/其他动物）以用户原文为准，改写时必须原样保留并写明（如 the orange tabby cat、the husky dog），"
+                       "绝不许把动物写成 male/female character 这类人类说法；用户原文没写清物种时，只用角色名加中性描述，不要默认成人。"
+                       "动作描写也要符合物种（猫狗用爪子扑咬、叼、蹭，不要写抓衣领、扇耳光这类人类动作，除非用户原文就是这么写的）。")
             refs = p.get("refs") or []
             if refs:
                 lines = "；".join("%s = %s" % (r.get("tag", ""), r.get("name", "")) for r in refs if isinstance(r, dict))
