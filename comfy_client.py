@@ -32,6 +32,25 @@ def check_health(comfy_url):
     return status == 200, body
 
 
+_NODE_CACHE = {}
+
+
+def has_node(comfy_url, class_type, ttl=60):
+    """ComfyUI 是否装了某个节点类（/object_info 查，结果缓存 ttl 秒）。"""
+    import time as _time
+
+    key = (comfy_url, class_type)
+    hit = _NODE_CACHE.get(key)
+    if hit and _time.time() - hit[0] < ttl:
+        return hit[1]
+    status, body = _request(
+        comfy_url.rstrip("/") + "/object_info/" + class_type, timeout=5
+    )
+    ok = status == 200 and isinstance(body, dict) and class_type in body
+    _NODE_CACHE[key] = (_time.time(), ok)
+    return ok
+
+
 def submit_prompt(comfy_url, workflow, client_id=None):
     """提交一份 workflow，返回 prompt_id，出错返回 None 和错误信息。
     带上 client_id，ComfyUI 才会把该任务的进度推到对应的 WebSocket 上。"""
