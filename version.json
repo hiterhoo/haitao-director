@@ -1,1 +1,1 @@
-{"version": "1.0.25", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.25/visual-platform-v1.0.25.tar.gz", "sha256": "04a967ff8ff9dbea261245b09ea0175e3e2cdecbbef9638eeb6b25ef4192baaa", "notes": "视频步数可选 8/20 并带注释"}
+{"version": "1.0.26", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.26/visual-platform-v1.0.26.tar.gz", "sha256": "af3bc0082ed0173c3c4ade63157984c2f74e1cb8a8d9779ab99ac24ceff4b292", "notes": "修复20步原生改线bug"}
