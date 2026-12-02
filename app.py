@@ -35,6 +35,7 @@ from comfy_client import (
     check_health,
     get_history_entry,
     get_queue,
+    has_node,
     history_error_text,
     listen_progress,
     submit_prompt,
@@ -857,6 +858,9 @@ def _run_job(job):
             job["note"] = "缺少 workflow 文件：%s，请从 ComfyUI 导出放进 workflows/" % job["workflow_file"]
             return
         workflow, missing = apply_params(workflow, job["params"])
+        # ComfyUI 装了净化节点才接（音频 NaN 清零，防 AAC 编码整条失败）
+        if has_node(config.COMFYUI_URL, "H3AudioSanitize"):
+            workflow = _insert_audio_sanitize(workflow)
         _sz = _parse_size(job["params"])
         _notes = (["实际尺寸 %d×%d" % _sz] if _sz else []) + list(missing)
         if _notes:
@@ -984,6 +988,68 @@ def _run_job(job):
             job["note"] = "等待超时，任务可能仍在 ComfyUI 里生成，先去资产页看看再决定是否重跑。"
 
 
+def _install_sanitize_node():
+    """把音频净化节点拷进 ComfyUI/custom_nodes（尽力而为，失败不影响启动；
+    ComfyUI 下次重启后生效，提交时靠 has_node 检测决定接不接）。"""
+    try:
+        base = getattr(config, "BASE", os.path.dirname(os.path.abspath(__file__)))
+        src = os.path.join(base, "comfy_nodes", "h3_audio_sanitize.py")
+        if not os.path.isfile(src):
+            return False
+        candidates = []
+        out_dir = getattr(config, "COMFYUI_OUTPUT_DIR", "")
+        if out_dir:
+            candidates.append(os.path.join(os.path.dirname(out_dir), "custom_nodes"))
+        candidates.append("/root/ComfyUI/custom_nodes")
+        for dst_dir in candidates:
+            comfy_root = os.path.dirname(dst_dir)
+            if os.path.isfile(os.path.join(comfy_root, "main.py")):
+                os.makedirs(dst_dir, exist_ok=True)
+                dst = os.path.join(dst_dir, "h3_audio_sanitize.py")
+                with open(src, "rb") as f:
+                    data = f.read()
+                old = None
+                if os.path.isfile(dst):
+                    with open(dst, "rb") as f:
+                        old = f.read()
+                if old != data:
+                    with open(dst, "wb") as f:
+                        f.write(data)
+                return True
+    except Exception:
+        pass
+    return False
+
+
+_SANITIZE_NODE_FILE = _install_sanitize_node()
+
+
+def _insert_audio_sanitize(workflow):
+    """把 H3AudioSanitize 接在 VAEDecodeAudio 与 CreateVideo 之间；
+    工作流没有这条音频链就原样返回。"""
+    nodes = workflow.get("nodes") if isinstance(workflow.get("nodes"), dict) else workflow
+    cv = None
+    for nid, n in nodes.items():
+        if isinstance(n, dict) and n.get("class_type") == "CreateVideo":
+            cv = (nid, n)
+            break
+    if cv is None:
+        return workflow
+    _, cv_node = cv
+    audio_in = (cv_node.get("inputs") or {}).get("audio")
+    if not (isinstance(audio_in, list) and len(audio_in) == 2):
+        return workflow
+    src_node = nodes.get(str(audio_in[0]))
+    if not src_node or src_node.get("class_type") != "VAEDecodeAudio":
+        return workflow
+    nid = _next_id(nodes)
+    nodes[nid] = {"class_type": "H3AudioSanitize", "inputs": {"audio": list(audio_in)}}
+    if "nodes" not in workflow:
+        workflow[nid] = nodes[nid]
+    cv_node["inputs"]["audio"] = [nid, 0]
+    return workflow
+
+
 threading.Thread(target=worker, daemon=True).start()
 
 # 恢复的已完成任务：重建文件列表（改名+超分补跑），函数都定义完了再做
@@ -1064,6 +1130,10 @@ def health():
         "queue": JOB_QUEUE.qsize(),
         "comfyui_running": len(running),
         "comfyui_pending": len(pending), "disk_free_gb": h3.disk_free_gb(config.OUTPUT_DIR),
+        "audio_sanitize": {
+            "node_file": _SANITIZE_NODE_FILE,
+            "active": has_node(config.COMFYUI_URL, "H3AudioSanitize") if ok else False,
+        },
     })
 
 
