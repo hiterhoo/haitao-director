@@ -349,8 +349,10 @@ def apply_params(workflow, params):
                     _bid, _bnode = _find(nodes, _ct)
                     if _bnode is None:
                         continue
-                    _src = (_bnode.get("inputs") or {}).get("model")
-                    if not (isinstance(_src, list) and len(_src) == 2):
+                    _bin = _bnode.get("inputs") or {}
+                    _src_model = _bin.get("model")
+                    _src_clip = _bin.get("clip")
+                    if not (isinstance(_src_model, list) and len(_src_model) == 2):
                         continue
                     for _n in nodes.values():
                         _ins = _n.get("inputs") if isinstance(_n, dict) else None
@@ -358,7 +360,13 @@ def apply_params(workflow, params):
                             continue
                         for _k, _v in _ins.items():
                             if isinstance(_v, list) and len(_v) == 2 and str(_v[0]) == str(_bid):
-                                _ins[_k] = list(_src)
+                                # 按出口区分改线：出口 0=MODEL 接回 model 来源，
+                                # 出口 1=CLIP 接回 clip 来源（LoraLoader 有两个出口，
+                                # 全接 model 会让 clip 口收到 MODEL 校验失败）
+                                if str(_v[1]) == "1" and isinstance(_src_clip, list) and len(_src_clip) == 2:
+                                    _ins[_k] = list(_src_clip)
+                                else:
+                                    _ins[_k] = list(_src_model)
                     nodes.pop(_bid, None)
                     if isinstance(wf, dict):
                         wf.pop(_bid, None)
