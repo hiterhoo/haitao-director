@@ -893,7 +893,17 @@ def _run_job(job):
     missing_streak = 0
     # 进度兜底的预期耗时（秒）：WebSocket 没进度时按已用时间估，上限 95%
     expected = {"video": 330, "image": 90, "audio": 60}.get(job.get("kind"), 300)
-    for _ in range(600):  # 最多等 20 分钟（600 轮 × 2 秒）
+    # 等待上限按步数×时长放宽：20 步 15 秒要跑 30–45 分钟，固定 20 分钟会误标失败
+    _wait_rounds = 600  # 默认 20 分钟（600 轮 × 2 秒）
+    if job.get("kind") == "video":
+        _p = job.get("params") or {}
+        _steps = _safe_int(_p.get("steps"), 8)
+        _dm = re.search(r"\d+", str(_p.get("duration", "")))
+        _secs = int(_dm.group(0)) if _dm else 5
+        expected = max(expected, _steps * _secs * 9)
+        _wait_min = max(20, min(120, _steps * _secs * 0.25))
+        _wait_rounds = int(_wait_min * 30)
+    for _ in range(_wait_rounds):
         entry = get_history_entry(config.COMFYUI_URL, prompt_id)
         outputs = (entry or {}).get("outputs")
         status_str = ((entry or {}).get("status") or {}).get("status_str")
