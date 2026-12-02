@@ -1,1 +1,1 @@
-{"version": "1.0.26", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.26/visual-platform-v1.0.26.tar.gz", "sha256": "af3bc0082ed0173c3c4ade63157984c2f74e1cb8a8d9779ab99ac24ceff4b292", "notes": "修复20步原生改线bug"}
+{"version": "1.0.27", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.27/visual-platform-v1.0.27.tar.gz", "sha256": "e349628e02f1d45dfb37bf7922b917368f79ff20bf9f55f48bc7355d0601f7bb", "notes": "视频等待上限按步数×时长放宽"}
