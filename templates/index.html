@@ -324,10 +324,11 @@ body.dark::after { background:
     <div class="grid">
       <div><label>比例</label><select id="video-ratio"><option>9:16</option><option>16:9</option><option>1:1</option></select></div>
       <div><label>时长</label><select id="video-dur"><option>1秒</option><option>2秒</option><option>3秒</option><option>4秒</option><option selected>5秒</option><option>6秒</option><option>7秒</option><option>8秒</option><option>9秒</option><option>10秒</option><option>11秒</option><option>12秒</option><option>13秒</option><option>14秒</option><option>15秒</option></select></div>
-      <div><label>步数（已锁死 8 步 Fusion）</label><input value="8步 Fusion" disabled></div>
+      <div><label>步数</label><select id="video-steps" onchange="updateStepsNote()"><option value="8" selected>8 步（工作流默认）</option><option value="20">20 步原生</option></select></div>
     </div>
     <label>补充功能</label>
     <div><label><input type="checkbox" class="video-extra" value="放大到1080P"> 放大到 1080P（生成完自动超分，多一条任务）</label></div>
+    <p class="note" id="video-steps-note"></p>
     <p class="note">文生视频：纯文字描述生成；图生视频：1 张图作首帧；首尾帧：首帧 + 尾帧 2 张；参考生视频：最多 9 张参考图 + 3 条参考视频 + 3 条参考音频。主分辨率 1344×768，1080P 靠放大。</p>
     <button class="go" onclick="submitJob('/api/video', videoParams())"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/></svg>生成视频</button>
     <div class="result" id="video-result"><p class="note">生成结果会直接显示在这里。</p></div>
@@ -476,6 +477,13 @@ function applyVideoTpl(){
   const ta = $('video-prompt');
   if (ta) ta.value = t.prompt;
 }
+function updateStepsNote(){
+  const m = $('video-mode').value, st = $('video-steps').value;
+  const lora = m === '参考生视频' ? 'Fusion' : 'Turbo';
+  $('video-steps-note').textContent = st === '20'
+    ? '20 步原生：不加载加速 LoRA，按模型原生步数生成，时间约为 8 步的 2 倍多，细节质量上限更高，适合关键镜头精修。'
+    : '8 步：工作流自带加速 LoRA（当前模式为 ' + lora + '），速度快，日常批量生成用这个。';
+}
 function videoModeChange(){
   updateVideoOptDesc();
   const m = $('video-mode').value;
@@ -483,6 +491,7 @@ function videoModeChange(){
   $('video-img-box').hidden = m === '文生视频';
   $('video-video-box').hidden = m !== '参考生视频';
   $('video-audio-box').hidden = m !== '参考生视频';
+  updateStepsNote();
 }
 async function uploadFiles(kind, input, list, render){
   const limits = {image: 9, video: 3, audio: 3};
@@ -534,7 +543,7 @@ function imgParams(){ const m = $('img-mode').value; return {mode:m, prompt:$('i
 function videoParams(){
   const m = $('video-mode').value;
   const imgs = videoImages.map(f=>f.filename);
-  return {mode:m, prompt:$('video-prompt').value, project:$('style-project').value, shot:$('style-shot').value, ratio:$('video-ratio').value, duration:$('video-dur').value, extra:extras('video-extra'),
+  return {mode:m, prompt:$('video-prompt').value, project:$('style-project').value, shot:$('style-shot').value, ratio:$('video-ratio').value, duration:$('video-dur').value, steps:$('video-steps').value, extra:extras('video-extra'),
     first_image: m==='文生视频' ? null : (imgs[0] || null), last_image: m==='首尾帧视频' ? (imgs[1] || null) : null,
     images: m==='文生视频' ? [] : m==='参考生视频' ? imgs : imgs.slice(0, m==='首尾帧视频'?2:1),
     videos: m==='参考生视频' ? videoVideos.map(f=>f.filename) : [],

@@ -342,6 +342,26 @@ def apply_params(workflow, params):
             ks_in["seed"] = seed
         if params.get("steps") is not None:
             ks_in["steps"] = _safe_int(params["steps"], ks_in.get("steps", 8))
+            # 20 步原生：把加速 LoRA（Fusion/Turbo）和 SigmaShift 从模型链上摘掉，
+            # KSampler 直接吃 UNET 的输出；8 步保持工作流原样。
+            if ks_in["steps"] >= 20:
+                for _ct in ("LoraLoader", "MiniMaxH3SigmaShift"):
+                    _bid, _bnode = _find(nodes, _ct)
+                    if _bnode is None:
+                        continue
+                    _src = (_bnode.get("inputs") or {}).get("model")
+                    if not (isinstance(_src, list) and len(_src) == 2):
+                        continue
+                    for _n in nodes.values():
+                        _ins = _n.get("inputs") if isinstance(_n, dict) else None
+                        if not isinstance(_ins, dict):
+                            continue
+                        for _k, _v in _ins.items():
+                            if isinstance(_v, list) and len(_v) == 2 and str(_v[0]) == str(_bid):
+                                _ins[_k] = list(_src)
+                    nodes.pop(_bid, None)
+                    if isinstance(wf, dict):
+                        wf.pop(_bid, None)
         if params.get("cfg") is not None:
             ks_in["cfg"] = _safe_float(params["cfg"], ks_in.get("cfg", 1.0))
         # 负面词：顺着 KSampler 的 negative 输入找到文本节点写进去
@@ -1139,7 +1159,7 @@ def video():
         "character_id": p.get("character_id", ""),
         "ratio": p.get("ratio", "9:16"),
         "duration": p.get("duration", "5秒"),
-        "steps": config.LOCKED["video_steps"],
+        "steps": _safe_int(p.get("steps"), config.LOCKED["video_steps"]) if _safe_int(p.get("steps"), config.LOCKED["video_steps"]) in (8, 20) else config.LOCKED["video_steps"],
         "ref_strength": _safe_float(p.get("ref_strength", 1.0), 1.0),
         "camera": p.get("camera", "推镜头"),
         "extra": p.get("extra", []),
