@@ -1,1 +1,1 @@
-{"version": "1.0.30", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.30/visual-platform-v1.0.30.tar.gz", "sha256": "88a6c5ed5e8fa690f6696ab36721cbfdfb320ac7e36587571bfd61eedbfa03cc", "notes": "优化提示词物种保真：动物不许写成人"}
+{"version": "1.0.31", "package_url": "https://github.com/hiterhoo/haitao-director/releases/download/v1.0.31/visual-platform-v1.0.31.tar.gz", "sha256": "9dea033ca513912a72213dd11065d33838adbc901bb5913f5bc42dc9a42630e7", "notes": "新增画布功能：节点+连线+运行（云端 ComfyUI）"}

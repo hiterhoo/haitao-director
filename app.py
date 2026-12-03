@@ -1315,6 +1315,101 @@ def jobs():
         j["elapsed"] = round((j.get("finished") or time.time()) - (j.get("started") or j["created"]))
     # 不在这里写盘：前端每 2 秒轮询一次，写盘只在任务状态变化时做（worker / new_job）
     return jsonify({"jobs": items})
+# ---------------- 画布：节点画布的存档与素材转交 ----------------
+_CANVAS_FILE = os.path.join(config.BASE, "data", "canvas.json")
+_CANVAS_LOCK = threading.Lock()
+
+
+def _load_canvas_store():
+    try:
+        with open(_CANVAS_FILE, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict) and isinstance(d.get("canvases"), dict):
+            return d
+    except Exception:
+        pass
+    return {"canvases": {}, "order": []}
+
+
+def _save_canvas_store(store):
+    os.makedirs(os.path.dirname(_CANVAS_FILE), exist_ok=True)
+    tmp = _CANVAS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(store, f, ensure_ascii=False)
+    os.replace(tmp, _CANVAS_FILE)
+
+
+@app.route("/api/canvas")
+def canvas_list():
+    with _CANVAS_LOCK:
+        store = _load_canvas_store()
+    items = [{"id": cid, "name": store["canvases"][cid].get("name") or cid,
+              "updated": store["canvases"][cid].get("updated") or 0}
+             for cid in store.get("order", []) if cid in store["canvases"]]
+    return jsonify({"canvases": items})
+
+
+@app.route("/api/canvas/new", methods=["POST"])
+def canvas_new():
+    p = request.get_json(silent=True) or {}
+    cid = uuid.uuid4().hex[:10]
+    with _CANVAS_LOCK:
+        store = _load_canvas_store()
+        store["canvases"][cid] = {"name": str(p.get("name") or "未命名画布")[:40],
+                                  "nodes": [], "edges": [], "updated": time.time()}
+        store.setdefault("order", []).append(cid)
+        _save_canvas_store(store)
+    return jsonify({"ok": True, "id": cid})
+
+
+@app.route("/api/canvas/<cid>", methods=["GET", "POST", "DELETE"])
+def canvas_one(cid):
+    with _CANVAS_LOCK:
+        store = _load_canvas_store()
+        if request.method == "DELETE":
+            store["canvases"].pop(cid, None)
+            store["order"] = [x for x in store.get("order", []) if x != cid]
+            _save_canvas_store(store)
+            return jsonify({"ok": True})
+        cur = store["canvases"].get(cid)
+        if cur is None:
+            return jsonify({"error": "画布不存在"}), 404
+        if request.method == "GET":
+            return jsonify({"id": cid, "name": cur.get("name") or cid,
+                            "nodes": cur.get("nodes") or [], "edges": cur.get("edges") or []})
+        p = request.get_json(silent=True) or {}
+        if "name" in p:
+            cur["name"] = str(p.get("name") or "")[:40]
+        if isinstance(p.get("nodes"), list):
+            cur["nodes"] = p["nodes"][:200]
+        if isinstance(p.get("edges"), list):
+            cur["edges"] = p["edges"][:400]
+        cur["updated"] = time.time()
+        _save_canvas_store(store)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/canvas/adopt", methods=["POST"])
+def canvas_adopt():
+    """把 output 里的生成文件拷进 ComfyUI input，画布下游节点才能把它当参考文件用。"""
+    p = request.get_json(silent=True) or {}
+    rel = str(p.get("path") or "")
+    base = os.path.realpath(config.COMFYUI_OUTPUT_DIR)
+    src = os.path.realpath(os.path.join(base, rel))
+    if not rel or not _inside(base, src) or not os.path.isfile(src):
+        return jsonify({"error": "文件不存在"}), 404
+    name = os.path.basename(src)
+    dst = os.path.join(config.COMFYUI_INPUT_DIR, name)
+    if os.path.abspath(dst) != os.path.abspath(src):
+        if os.path.exists(dst) and os.path.getsize(dst) != os.path.getsize(src):
+            stem, ext = os.path.splitext(name)
+            name = "%s_%s%s" % (stem, uuid.uuid4().hex[:6], ext)
+            dst = os.path.join(config.COMFYUI_INPUT_DIR, name)
+        if not os.path.exists(dst):
+            shutil.copyfile(src, dst)
+    return jsonify({"ok": True, "filename": name, "url": "/api/file_input/%s" % name})
+
+
 @app.route("/api/assets")
 def assets():
     """资产管理：扫 ComfyUI output 目录，和 ComfyUI 同步。
